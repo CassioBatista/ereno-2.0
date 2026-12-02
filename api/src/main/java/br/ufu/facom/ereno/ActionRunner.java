@@ -18,6 +18,7 @@ import br.ufu.facom.ereno.actions.ComprehensiveEvaluateAction;
 import br.ufu.facom.ereno.actions.CreateAttackDatasetAction;
 import br.ufu.facom.ereno.actions.CreateBenignAction;
 import br.ufu.facom.ereno.actions.EvaluateAction;
+import br.ufu.facom.ereno.actions.MergeIedDatasetsAction;
 import br.ufu.facom.ereno.actions.TrainModelAction;
 import br.ufu.facom.ereno.config.ActionConfigLoader;
 import br.ufu.facom.ereno.config.ConfigLoader;
@@ -69,6 +70,7 @@ public class ActionRunner {
             System.err.println("  - evaluate: Evaluate trained models against test dataset");
             System.err.println("  - compare: Compare benign data with attack dataset");
             System.err.println("  - pipeline: Execute multiple actions sequentially");
+            System.err.println("  - merge_ied_datasets: Merge per-IED datasets into one, by GOOSE timestamp");
             System.err.println();
             System.err.println("Examples:");
             System.err.println("  java -jar ERENO.jar config/main_config.json");
@@ -116,6 +118,10 @@ public class ActionRunner {
 
                 case COMPARE:
                     CompareAction.execute(actionLoader.getMainConfig().actionConfigFile);
+                    break;
+
+                case MERGE_IED_DATASETS:
+                    MergeIedDatasetsAction.execute(actionLoader.getMainConfig().actionConfigFile);
                     break;
 
                 case PIPELINE:
@@ -1011,6 +1017,9 @@ public class ActionRunner {
             case COMPARE:
                 CompareAction.execute(configFile);
                 break;
+            case MERGE_IED_DATASETS:
+                MergeIedDatasetsAction.execute(configFile);
+                break;
             default:
                 throw new IllegalArgumentException("Unknown action in pipeline: " + actionName);
         }
@@ -1036,6 +1045,8 @@ public class ActionRunner {
                 return ActionConfigLoader.Action.COMPREHENSIVE_EVALUATE;
             case "compare":
                 return ActionConfigLoader.Action.COMPARE;
+            case "mergeieddatasets":
+                return ActionConfigLoader.Action.MERGE_IED_DATASETS;
             default:
                 return ActionConfigLoader.Action.UNKNOWN;
         }

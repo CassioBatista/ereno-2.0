@@ -21,6 +21,15 @@ import com.google.gson.JsonObject;
  * segment. Everything is written inside the run folder with absolute paths,
  * so a run never reads or writes the shared config/ or target/ trees and can
  * be replayed from its folder alone.
+ *
+ * With several IEDs, each IED gets its own create_benign and
+ * create_attack_dataset (with only the attacks that target it) under
+ * ieds/{NN}_{name}/, and a final merge_ied_datasets step joins the per-IED
+ * datasets by GOOSE timestamp into output/, adding an iedId column. Each IED
+ * is generated with its own seed ({@link #iedSeed}); the consistency features
+ * are computed inside each IED's dataset, against that IED's previous
+ * message, and are never recomputed after the merge. A run with one IED
+ * keeps the original two steps and bytes.
  */
 public final class RunPlanner {
 
@@ -43,6 +52,12 @@ public final class RunPlanner {
     }
 
     public List<Step> plan(RunSpec spec, Path runDir) throws IOException {
+        List<RunSpec.Ied> ieds = spec.effectiveIeds();
+        if (ieds.size() == 1) return planOneIed(spec, ieds.get(0), runDir);
+        return planSeveralIeds(spec, ieds, runDir);
+    }
+
+    private List<Step> planOneIed(RunSpec spec, RunSpec.Ied ied, Path runDir) throws IOException {
         Path stepsDir = runDir.resolve("steps");
         Path attacksDir = stepsDir.resolve("attacks");
         Path benignDir = runDir.resolve("benign");
@@ -52,19 +67,137 @@ public final class RunPlanner {
         List<Step> steps = new ArrayList<>();
 
         Path benignConfig = stepsDir.resolve("create_benign.json");
-        write(benignConfig, benignAction(spec, benignDir));
+        write(benignConfig, benignAction(spec, ied, spec.randomSeed, benignDir));
         steps.add(new Step("create_benign", benignConfig));
 
         Path attackConfig = stepsDir.resolve("create_attack_dataset.json");
-        write(attackConfig, attackAction(spec, benignDir, outputDir, attacksDir));
+        write(attackConfig, attackAction(spec, allAttacks(spec), spec.randomSeed, benignDir, outputDir,
+                outputFileName(spec), attacksDir));
         steps.add(new Step("create_attack_dataset", attackConfig));
 
         return steps;
     }
 
+    private List<Step> planSeveralIeds(RunSpec spec, List<RunSpec.Ied> ieds, Path runDir) throws IOException {
+        Path stepsDir = runDir.resolve("steps");
+        String perIedFile = "dataset." + spec.output.format;
+        List<Step> steps = new ArrayList<>();
+        JsonArray inputs = new JsonArray();
+        JsonArray summary = new JsonArray();
+
+        for (int i = 0; i < ieds.size(); i++) {
+            RunSpec.Ied ied = ieds.get(i);
+            String name = ied.setupIED.iedName.trim();
+            String folder = iedFolder(i, name);
+            long seed = iedSeed(spec.randomSeed, i);
+            Path iedDir = runDir.resolve("ieds").resolve(folder);
+            Path iedSteps = stepsDir.resolve(folder);
+            Path attacksDir = iedSteps.resolve("attacks");
+            Path benignDir = iedDir.resolve("benign");
+            Path outputDir = iedDir.resolve("output");
+            Files.createDirectories(attacksDir);
+
+            List<Integer> attacks = attacksOn(spec, name);
+
+            Path benignConfig = iedSteps.resolve("create_benign.json");
+            write(benignConfig, benignAction(spec, ied, seed, benignDir));
+            steps.add(new Step("create_benign (" + name + ")", benignConfig));
+
+            Path attackConfig = iedSteps.resolve("create_attack_dataset.json");
+            JsonObject attackAction = attackAction(spec, attacks, seed, benignDir, outputDir, perIedFile, attacksDir);
+            write(attackConfig, attackAction);
+            steps.add(new Step("create_attack_dataset (" + name + ")", attackConfig));
+
+            JsonObject in = new JsonObject();
+            in.addProperty("iedId", name);
+            in.addProperty("path", outputDir.resolve(perIedFile).toString());
+            inputs.add(in);
+
+            JsonObject entry = new JsonObject();
+            entry.addProperty("iedId", name);
+            entry.addProperty("randomSeed", seed);
+            entry.addProperty("folder", "ieds/" + folder);
+            JsonArray segments = new JsonArray();
+            if (spec.datasetStructure.includeBenignSegment) segments.add("benign");
+            for (com.google.gson.JsonElement seg : attackAction.getAsJsonArray("attackSegments")) {
+                segments.add(seg.getAsJsonObject().get("name").getAsString());
+            }
+            entry.add("segments", segments);
+            summary.add(entry);
+        }
+
+        JsonObject merge = new JsonObject();
+        merge.addProperty("action", "merge_ied_datasets");
+        merge.addProperty("description", "ERENO UI run: merge the per-IED datasets by GOOSE timestamp");
+        merge.addProperty("format", spec.output.format);
+        merge.addProperty("iedColumn", IED_COLUMN);
+        merge.add("inputs", inputs);
+        merge.addProperty("output", runDir.resolve("output").resolve(outputFileName(spec)).toString());
+        Path mergeConfig = stepsDir.resolve("merge_ied_datasets.json");
+        write(mergeConfig, merge);
+        steps.add(new Step("merge_ied_datasets", mergeConfig));
+
+        JsonObject iedsJson = new JsonObject();
+        iedsJson.addProperty("baseSeed", spec.randomSeed);
+        iedsJson.addProperty("seedDerivation", "IED 0 uses the base seed; IED i>0 uses "
+                + "splitmix64(base + i * 0x9E3779B97F4A7C15) & (2^53 - 1)");
+        iedsJson.addProperty("iedColumn", IED_COLUMN);
+        iedsJson.add("ieds", summary);
+        write(runDir.resolve("ieds.json"), iedsJson);
+        return steps;
+    }
+
+    /** Name of the column the merge adds; the per-IED datasets do not have it. */
+    public static final String IED_COLUMN = "iedId";
+
+    /**
+     * Seed of the i-th IED. IED 0 keeps the run's seed, so its data is what a
+     * one-IED run with that seed would generate; the others get a
+     * splitmix64-mixed seed, kept below 2^53 so it survives any JSON number
+     * round-trip and stays non-negative (it names the benign file).
+     */
+    public static long iedSeed(long base, int index) {
+        if (index == 0) return base;
+        long z = base + index * 0x9E3779B97F4A7C15L;
+        z = (z ^ (z >>> 30)) * 0xBF58476D1CE4E5B9L;
+        z = (z ^ (z >>> 27)) * 0x94D049BB133111EBL;
+        z = z ^ (z >>> 31);
+        return z & ((1L << 53) - 1);
+    }
+
+    static String iedFolder(int index, String name) {
+        String s = slug(name);
+        return String.format(Locale.ROOT, "%02d_%s", index + 1, s.isEmpty() ? "ied" : s);
+    }
+
+    private static List<Integer> allAttacks(RunSpec spec) {
+        List<Integer> all = new ArrayList<>();
+        for (int i = 0; i < spec.attacks.size(); i++) all.add(i);
+        return all;
+    }
+
+    private static List<Integer> attacksOn(RunSpec spec, String iedName) {
+        List<Integer> out = new ArrayList<>();
+        for (int i = 0; i < spec.attacks.size(); i++) {
+            List<String> targets = spec.attacks.get(i).targets;
+            if (targets == null) continue;
+            for (String t : targets) {
+                if (t != null && t.trim().equals(iedName)) {
+                    out.add(i);
+                    break;
+                }
+            }
+        }
+        return out;
+    }
+
     /** Name CreateBenignAction gives its ARFF output once the seed is set (see BenignDataManager). */
     public static String benignFileName(RunSpec spec) {
-        return spec.randomSeed + "_" + spec.benign.faultProbability + "%fault_benign_data.arff";
+        return benignFileName(spec.randomSeed, spec);
+    }
+
+    static String benignFileName(long seed, RunSpec spec) {
+        return seed + "_" + spec.benign.faultProbability + "%fault_benign_data.arff";
     }
 
     public static String outputFileName(RunSpec spec) {
@@ -73,7 +206,7 @@ public final class RunPlanner {
         return base + "." + spec.output.format;
     }
 
-    private JsonObject benignAction(RunSpec spec, Path benignDir) {
+    private JsonObject benignAction(RunSpec spec, RunSpec.Ied ied, long seed, Path benignDir) {
         JsonObject root = new JsonObject();
         root.addProperty("action", "create_benign");
         root.addProperty("description", "ERENO UI run: benign traffic");
@@ -94,32 +227,33 @@ public final class RunPlanner {
                 spec.benign.svSamplesPerGoose == null ? 80 : spec.benign.svSamplesPerGoose);
         root.add("generation", generation);
 
-        root.add("gooseFlow", GSON.toJsonTree(spec.gooseFlow));
-        root.add("setupIED", GSON.toJsonTree(spec.setupIED));
+        root.add("gooseFlow", GSON.toJsonTree(ied.gooseFlow));
+        root.add("setupIED", GSON.toJsonTree(ied.setupIED));
 
         JsonObject sources = new JsonObject();
         sources.addProperty("directory", electricalSourcesRoot.resolve(spec.benign.electricalSources).toString());
         sources.addProperty("pattern", "SILVIO_*.out");
         root.add("electricalSources", sources);
 
-        root.addProperty("randomSeed", spec.randomSeed);
+        root.addProperty("randomSeed", seed);
         return root;
     }
 
-    private JsonObject attackAction(RunSpec spec, Path benignDir, Path outputDir, Path attacksDir) throws IOException {
+    private JsonObject attackAction(RunSpec spec, List<Integer> attackIndexes, long seed, Path benignDir,
+                                    Path outputDir, String outputFile, Path attacksDir) throws IOException {
         JsonObject root = new JsonObject();
         root.addProperty("action", "create_attack_dataset");
         root.addProperty("description", "ERENO UI run: labelled attack dataset");
 
         JsonObject input = new JsonObject();
-        input.addProperty("benignDataPath", benignDir.resolve(benignFileName(spec)).toString());
+        input.addProperty("benignDataPath", benignDir.resolve(benignFileName(seed, spec)).toString());
         input.addProperty("verifyBenignData", true);
         input.addProperty("useLegacy", false);
         root.add("input", input);
 
         JsonObject output = new JsonObject();
         output.addProperty("directory", outputDir.toString());
-        output.addProperty("filename", outputFileName(spec));
+        output.addProperty("filename", outputFile);
         output.addProperty("format", spec.output.format);
         output.addProperty("enableTracking", false);
         root.add("output", output);
@@ -135,7 +269,7 @@ public final class RunPlanner {
 
         JsonArray segments = new JsonArray();
         Map<String, Integer> seen = new HashMap<>();
-        for (int i = 0; i < spec.attacks.size(); i++) {
+        for (int i : attackIndexes) {
             JsonObject cfg = spec.attacks.get(i).config.deepCopy();
             String type = cfg.get("attackType").getAsString().toLowerCase(Locale.ROOT);
             String base = AttackCatalog.ucFor(type) + "_" + type;
@@ -153,7 +287,7 @@ public final class RunPlanner {
             segments.add(seg);
         }
         root.add("attackSegments", segments);
-        root.addProperty("randomSeed", spec.randomSeed);
+        root.addProperty("randomSeed", seed);
         return root;
     }
 

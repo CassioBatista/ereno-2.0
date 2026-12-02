@@ -4,6 +4,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -47,6 +48,12 @@ public final class RunSpecValidator {
     private static final Set<String> PROG_CMPS = Set.of("always", "eq", "ne", "gt", "lt", "gte", "lte");
 
     static final int MAX_MESSAGES = 5_000_000;
+    static final int MAX_IEDS = 16;
+
+    /** Values written as-is into dataset rows (and ARFF nominals): no separators, quotes or spaces. */
+    private static final Pattern ROW_TOKEN = Pattern.compile("^[^\\s,'\"{}%]+$");
+    /** IED names become the iedId column; spaces are fine (quoted in ARFF), separators are not. */
+    private static final Pattern IED_NAME = Pattern.compile("^[^,'\"{}%\\p{Cntrl}]{1,40}$");
 
     private final Path electricalSourcesRoot;
 
@@ -72,11 +79,135 @@ public final class RunSpecValidator {
         }
 
         validateBenign(spec.benign, errors);
-        validateSetupIED(spec.setupIED, errors);
-        validateGooseFlow(spec.gooseFlow, errors);
+        validateIeds(spec, errors);
         validateStructure(spec.datasetStructure, errors);
         validateAttacks(spec.attacks, errors);
+        validateTargets(spec, errors);
         return errors;
+    }
+
+    private static void validateIeds(RunSpec spec, List<FieldError> errors) {
+        if (spec.ieds != null && spec.ieds.size() > MAX_IEDS) {
+            errors.add(new FieldError("ieds", "At most " + MAX_IEDS + " IEDs"));
+            return;
+        }
+        List<RunSpec.Ied> ieds = spec.effectiveIeds();
+        for (int i = 0; i < ieds.size(); i++) {
+            RunSpec.Ied ied = ieds.get(i);
+            String p = spec.iedPath(i);
+            if (ied == null) {
+                errors.add(new FieldError("ieds[" + i + "]", "Required"));
+                continue;
+            }
+            validateSetupIED(ied.setupIED, p, errors);
+            validateGooseFlow(ied.gooseFlow, p, errors);
+        }
+        if (ieds.size() > 1) validateDistinctIdentities(ieds, errors);
+    }
+
+    /**
+     * A subscriber tells GOOSE streams apart by APPID, destination MAC and
+     * gocbRef, and each IED has its own source MAC: with several IEDs, none of
+     * these may repeat.
+     */
+    private static void validateDistinctIdentities(List<RunSpec.Ied> ieds, List<FieldError> errors) {
+        Map<String, Integer> names = new LinkedHashMap<>();
+        Map<String, Integer> gocbRefs = new LinkedHashMap<>();
+        Map<String, Integer> goIds = new LinkedHashMap<>();
+        Map<String, Integer> appIds = new LinkedHashMap<>();
+        Map<String, Integer> dsts = new LinkedHashMap<>();
+        Map<String, Integer> srcs = new LinkedHashMap<>();
+        for (int i = 0; i < ieds.size(); i++) {
+            RunSpec.Ied ied = ieds.get(i);
+            if (ied == null) continue;
+            String p = "ieds[" + i + "].";
+            RunSpec.SetupIED s = ied.setupIED;
+            RunSpec.GooseFlow g = ied.gooseFlow;
+            if (s != null) {
+                distinct(errors, names, i, p + "setupIED.iedName",
+                        s.iedName == null ? null : s.iedName.trim().toLowerCase(), ieds, "IED name");
+                distinct(errors, gocbRefs, i, p + "setupIED.gocbRef",
+                        s.gocbRef == null ? null : s.gocbRef.trim(), ieds, "gocbRef");
+            }
+            if (g != null) {
+                distinct(errors, goIds, i, p + "gooseFlow.goID", g.goID == null ? null : g.goID.trim(), ieds, "goID");
+                distinct(errors, appIds, i, p + "gooseFlow.gooseAppid", hexKey(g.gooseAppid), ieds, "APPID");
+                distinct(errors, dsts, i, p + "gooseFlow.ethDst", macKey(g.ethDst), ieds, "destination MAC");
+                distinct(errors, srcs, i, p + "gooseFlow.ethSrc", macKey(g.ethSrc), ieds, "source MAC");
+            }
+        }
+    }
+
+    private static void distinct(List<FieldError> errors, Map<String, Integer> seen, int index, String field,
+                                 String key, List<RunSpec.Ied> ieds, String what) {
+        if (key == null || key.isEmpty()) return;
+        Integer first = seen.putIfAbsent(key, index);
+        if (first != null) {
+            errors.add(new FieldError(field, "Same " + what + " as " + iedLabel(ieds, first)
+                    + "; every IED needs its own"));
+        }
+    }
+
+    private static String iedLabel(List<RunSpec.Ied> ieds, int i) {
+        RunSpec.Ied ied = ieds.get(i);
+        String name = ied != null && ied.setupIED != null ? ied.setupIED.iedName : null;
+        return name == null || name.isBlank() ? "IED #" + (i + 1) : name.trim();
+    }
+
+    private static String hexKey(String v) {
+        if (v == null || !HEX.matcher(v.trim()).matches()) return null;
+        return Long.toString(Long.parseLong(v.trim().replaceFirst("^(0x|0X)", ""), 16));
+    }
+
+    private static String macKey(String v) {
+        if (v == null || !MAC.matcher(v.trim()).matches()) return null;
+        return v.trim().toLowerCase().replace('-', ':');
+    }
+
+    /** Every attack runs on IEDs of this run; with several IEDs each attack names at least one. */
+    private static void validateTargets(RunSpec spec, List<FieldError> errors) {
+        if (spec.attacks == null) return;
+        List<RunSpec.Ied> ieds = spec.effectiveIeds();
+        Set<String> known = new HashSet<>();
+        for (RunSpec.Ied ied : ieds) {
+            if (ied != null && ied.setupIED != null && ied.setupIED.iedName != null) {
+                known.add(ied.setupIED.iedName.trim());
+            }
+        }
+        Set<String> targeted = new HashSet<>();
+        for (int i = 0; i < spec.attacks.size(); i++) {
+            RunSpec.Attack a = spec.attacks.get(i);
+            if (a == null) continue;
+            String field = "attacks[" + i + "].targets";
+            List<String> targets = a.targets == null ? List.of() : a.targets;
+            if (targets.isEmpty()) {
+                if (ieds.size() > 1) errors.add(new FieldError(field, "Choose at least one IED to attack"));
+                else targeted.addAll(known);
+                continue;
+            }
+            Set<String> seen = new HashSet<>();
+            for (String t : targets) {
+                String name = t == null ? "" : t.trim();
+                if (!known.contains(name)) {
+                    errors.add(new FieldError(field, "Unknown IED: " + name));
+                } else if (!seen.add(name)) {
+                    errors.add(new FieldError(field, "IED listed twice: " + name));
+                }
+            }
+            targeted.addAll(seen);
+        }
+        boolean benign = spec.datasetStructure == null || spec.datasetStructure.includeBenignSegment;
+        if (!benign && ieds.size() > 1) {
+            for (int i = 0; i < ieds.size(); i++) {
+                RunSpec.Ied ied = ieds.get(i);
+                String name = ied != null && ied.setupIED != null && ied.setupIED.iedName != null
+                        ? ied.setupIED.iedName.trim() : null;
+                if (name != null && !targeted.contains(name)) {
+                    errors.add(new FieldError("ieds[" + i + "]", name
+                            + " is not attacked and the benign segment is off, so it would generate nothing"));
+                }
+            }
+        }
     }
 
     private void validateBenign(RunSpec.Benign b, List<FieldError> errors) {
@@ -100,35 +231,36 @@ public final class RunSpecValidator {
         }
     }
 
-    private static void validateSetupIED(RunSpec.SetupIED s, List<FieldError> errors) {
+    private static void validateSetupIED(RunSpec.SetupIED s, String p, List<FieldError> errors) {
         if (s == null) {
-            errors.add(new FieldError("setupIED", "Required"));
+            errors.add(new FieldError(p + "setupIED", "Required"));
             return;
         }
-        required(errors, "setupIED.iedName", s.iedName);
-        required(errors, "setupIED.gocbRef", s.gocbRef);
-        required(errors, "setupIED.datSet", s.datSet);
-        Double min = number(errors, "setupIED.minTime", s.minTime);
-        Double max = number(errors, "setupIED.maxTime", s.maxTime);
+        pattern(errors, p + "setupIED.iedName", s.iedName, IED_NAME,
+                "At most 40 characters, without commas, quotes, braces or %");
+        token(errors, p + "setupIED.gocbRef", s.gocbRef);
+        token(errors, p + "setupIED.datSet", s.datSet);
+        Double min = number(errors, p + "setupIED.minTime", s.minTime);
+        Double max = number(errors, p + "setupIED.maxTime", s.maxTime);
         if (min != null && max != null && min > max) {
-            errors.add(new FieldError("setupIED.maxTime", "Must be >= minTime"));
+            errors.add(new FieldError(p + "setupIED.maxTime", "Must be >= minTime"));
         }
-        number(errors, "setupIED.timestamp", s.timestamp);
-        number(errors, "setupIED.stNum", s.stNum);
-        number(errors, "setupIED.sqNum", s.sqNum);
+        number(errors, p + "setupIED.timestamp", s.timestamp);
+        number(errors, p + "setupIED.stNum", s.stNum);
+        number(errors, p + "setupIED.sqNum", s.sqNum);
     }
 
-    private static void validateGooseFlow(RunSpec.GooseFlow g, List<FieldError> errors) {
+    private static void validateGooseFlow(RunSpec.GooseFlow g, String p, List<FieldError> errors) {
         if (g == null) {
-            errors.add(new FieldError("gooseFlow", "Required"));
+            errors.add(new FieldError(p + "gooseFlow", "Required"));
             return;
         }
-        required(errors, "gooseFlow.goID", g.goID);
-        pattern(errors, "gooseFlow.ethSrc", g.ethSrc, MAC, "Must be a MAC address like 01:0c:cd:01:2f:80");
-        pattern(errors, "gooseFlow.ethDst", g.ethDst, MAC, "Must be a MAC address like 01:0c:cd:01:2f:81");
-        pattern(errors, "gooseFlow.ethType", g.ethType, HEX, "Must be hexadecimal, e.g. 0x88B8");
-        pattern(errors, "gooseFlow.gooseAppid", g.gooseAppid, HEX, "Must be hexadecimal, e.g. 0x00003001");
-        pattern(errors, "gooseFlow.TPID", g.TPID, HEX, "Must be hexadecimal, e.g. 0x8100");
+        token(errors, p + "gooseFlow.goID", g.goID);
+        pattern(errors, p + "gooseFlow.ethSrc", g.ethSrc, MAC, "Must be a MAC address like 01:0c:cd:01:2f:80");
+        pattern(errors, p + "gooseFlow.ethDst", g.ethDst, MAC, "Must be a MAC address like 01:0c:cd:01:2f:81");
+        pattern(errors, p + "gooseFlow.ethType", g.ethType, HEX, "Must be hexadecimal, e.g. 0x88B8");
+        pattern(errors, p + "gooseFlow.gooseAppid", g.gooseAppid, HEX, "Must be hexadecimal, e.g. 0x00003001");
+        pattern(errors, p + "gooseFlow.TPID", g.TPID, HEX, "Must be hexadecimal, e.g. 0x8100");
     }
 
     private static void validateStructure(RunSpec.DatasetStructure d, List<FieldError> errors) {
@@ -290,12 +422,6 @@ public final class RunSpecValidator {
         }
     }
 
-    private static void required(List<FieldError> errors, String field, String v) {
-        if (v == null || v.trim().isEmpty()) {
-            errors.add(new FieldError(field, "Required"));
-        }
-    }
-
     private static Double number(List<FieldError> errors, String field, String v) {
         if (v == null || v.trim().isEmpty()) {
             errors.add(new FieldError(field, "Required"));
@@ -307,6 +433,11 @@ public final class RunSpecValidator {
             errors.add(new FieldError(field, "Must be a number"));
             return null;
         }
+    }
+
+    /** Required, and safe to write into a dataset row: no spaces, commas, quotes, braces or %. */
+    private static void token(List<FieldError> errors, String field, String v) {
+        pattern(errors, field, v, ROW_TOKEN, "No spaces, commas, quotes, braces or %");
     }
 
     private static void pattern(List<FieldError> errors, String field, String v, Pattern p, String message) {

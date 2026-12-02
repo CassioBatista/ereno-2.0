@@ -18,10 +18,44 @@ public class RunSpec {
     public Long randomSeed;
     public Output output = new Output();
     public Benign benign = new Benign();
+    /** One-IED shape (the original one): used only when {@link #ieds} is empty. */
     public SetupIED setupIED = new SetupIED();
     public GooseFlow gooseFlow = new GooseFlow();
+    /**
+     * The publishers of the run. Each IED is generated on its own (benign +
+     * attacks in its own child JVMs, with a derived seed) and the per-IED
+     * datasets are merged by GOOSE timestamp with an iedId column. Empty
+     * means one IED described by the top-level setupIED/gooseFlow.
+     */
+    public List<Ied> ieds = new ArrayList<>();
     public DatasetStructure datasetStructure = new DatasetStructure();
     public List<Attack> attacks = new ArrayList<>();
+
+    public static class Ied {
+        public SetupIED setupIED = new SetupIED();
+        public GooseFlow gooseFlow = new GooseFlow();
+
+        public Ied() {
+        }
+
+        public Ied(SetupIED setupIED, GooseFlow gooseFlow) {
+            this.setupIED = setupIED;
+            this.gooseFlow = gooseFlow;
+        }
+    }
+
+    /** The IEDs this spec describes, whichever shape it uses. */
+    public List<Ied> effectiveIeds() {
+        if (ieds != null && !ieds.isEmpty()) return ieds;
+        List<Ied> one = new ArrayList<>();
+        one.add(new Ied(setupIED, gooseFlow));
+        return one;
+    }
+
+    /** Validation paths of the i-th IED: "ieds[i]" or, in the one-IED shape, the top level. */
+    public String iedPath(int i) {
+        return ieds != null && !ieds.isEmpty() ? "ieds[" + i + "]." : "";
+    }
 
     public static class Output {
         /** "csv" or "arff". */
@@ -72,5 +106,10 @@ public class RunSpec {
     public static class Attack {
         /** The full attack config, as in config/attacks/*.json (must carry attackType). */
         public JsonObject config;
+        /**
+         * iedName of the IEDs this attack runs on. May be empty when the run
+         * has a single IED; with several IEDs at least one is required.
+         */
+        public List<String> targets = new ArrayList<>();
     }
 }

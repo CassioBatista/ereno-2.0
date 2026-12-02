@@ -22,6 +22,7 @@ public class ActionConfigLoader {
         COMPREHENSIVE_EVALUATE,
         COMPARE,
         PIPELINE,
+        MERGE_IED_DATASETS,
         UNKNOWN
     }
 
@@ -259,6 +260,8 @@ public class ActionConfigLoader {
                 return Action.COMPARE;
             case "pipeline":
                 return Action.PIPELINE;
+            case "mergeieddatasets":
+                return Action.MERGE_IED_DATASETS;
             default:
                 return Action.UNKNOWN;
         }
