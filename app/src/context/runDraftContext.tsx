@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { api, ApiError } from '../services/api';
-import { draftFromCatalog } from '../run/runDraft';
+import { draftFromCatalog, normalizeDraft } from '../run/runDraft';
 import type { Catalog, FieldError, RunDraft } from '../types/run';
 
 // Holds the run being configured across the wizard steps, plus the backend
@@ -20,6 +20,9 @@ type RunDraftContextValue = {
   /** Field errors from the last POST /api/runs, keyed by spec path. */
   errors: FieldError[];
   setErrors: (e: FieldError[]) => void;
+  /** IED shown by the IED and GOOSE steps; falls back to the first IED. */
+  selectedIed: string;
+  selectIed: (key: string) => void;
 };
 
 const RunDraftContext = createContext<RunDraftContextValue | undefined>(undefined);
@@ -27,7 +30,8 @@ const RunDraftContext = createContext<RunDraftContextValue | undefined>(undefine
 function loadStored(): RunDraft | null {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? (JSON.parse(raw) as RunDraft) : null;
+    // Drafts saved before multi-IED support have setupIED/gooseFlow at the top level.
+    return raw ? normalizeDraft(JSON.parse(raw)) : null;
   } catch {
     return null;
   }
@@ -39,6 +43,8 @@ export const RunDraftProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [stored] = useState<RunDraft | null>(loadStored);
   const [draft, setDraft] = useState<RunDraft>(() => stored ?? draftFromCatalog(null));
   const [errors, setErrors] = useState<FieldError[]>([]);
+  const [selected, selectIed] = useState('');
+  const selectedIed = draft.ieds.some(i => i.key === selected) ? selected : draft.ieds[0]?.key ?? '';
 
   const fetchCatalog = useCallback(() => {
     setCatalogError(null);
@@ -64,6 +70,7 @@ export const RunDraftProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   return (
     <RunDraftContext.Provider value={{
       catalog, catalogError, reloadCatalog: fetchCatalog, draft, update, replace, reset, errors, setErrors,
+      selectedIed, selectIed,
     }}>
       {children}
     </RunDraftContext.Provider>

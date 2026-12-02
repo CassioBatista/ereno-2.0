@@ -14,7 +14,7 @@ export default function AttacksStep() {
 
   const add = () => {
     const t = templates.find(x => x.id === chosen);
-    if (t) update(d => ({ ...d, attacks: [...d.attacks, newAttack(t)] }));
+    if (t) update(d => ({ ...d, attacks: [...d.attacks, newAttack(t, d.ieds)] }));
   };
 
   const listErrors = errors.filter(e => e.field === 'attacks');
@@ -38,6 +38,13 @@ export default function AttacksStep() {
           + Add attack
         </button>
       </div>
+      {draft.ieds.length > 1 && (
+        <p className="text-sm text-gray-600 mb-2">
+          Each attack runs on the IEDs you tick; the other IEDs keep only benign traffic. When only some IEDs
+          are attacked, identity columns (<code>iedId</code>, <code>goID</code>, MACs, APPID…) can give the label
+          away: vary the targets or leave those columns out when training.
+        </p>
+      )}
       {templates.length === 0 && (
         <p className="text-sm text-gray-500">The attack catalog loads from the ERENO API.</p>
       )}
@@ -51,8 +58,12 @@ export default function AttacksStep() {
           attack={a}
           template={templates.find(t => t.id === a.templateId)}
           errors={errors}
+          ieds={draft.ieds}
           onChange={config => update(d => ({
             ...d, attacks: d.attacks.map(x => (x.key === a.key ? { ...x, config } : x)),
+          }))}
+          onTargetsChange={targets => update(d => ({
+            ...d, attacks: d.attacks.map(x => (x.key === a.key ? { ...x, targets } : x)),
           }))}
           onDuplicate={() => update(d => {
             const copy = { ...a, key: `${a.key}-copy-${Date.now().toString(36)}`, config: structuredClone(a.config) };

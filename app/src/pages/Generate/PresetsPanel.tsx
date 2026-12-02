@@ -2,6 +2,7 @@ import { useCallback, useContext, useEffect, useState } from 'react';
 import { Library as IconLibrary } from 'lucide-react';
 import AuthContext from '../../context/authContext';
 import { useRunDraft } from '../../context/runDraftContext';
+import { normalizeDraft } from '../../run/runDraft';
 import { deletePreset, listPresets, savePreset, type Preset } from '../../services/presetService';
 
 /** Personal library of wizard configurations, stored in Firebase. Hidden when Firebase is off. */
@@ -47,7 +48,7 @@ export default function PresetsPanel() {
               <span><b>{p.name}</b> <span className="text-gray-500">· {new Date(p.savedAt).toLocaleString()}</span></span>
               <span className="flex gap-3">
                 <button type="button" className="text-blue-700 underline" onClick={() => {
-                  replace(p.draft);
+                  replace(normalizeDraft(p.draft));
                   setStatus(`Loaded “${p.name}”.`);
                 }}>Load</button>
                 <button type="button" className="text-red-700 underline" onClick={async () => {

@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Trash2 as IconTrash, Copy as IconCopy } from 'lucide-react';
 import { CheckboxField, NumberField, SelectField, TextField } from '../../components/common/Fields';
-import { humanize, isMetaKey, isRange, optionsFor } from '../../run/runDraft';
-import type { CatalogAttack, DraftAttack, FieldError, JsonObject, JsonValue } from '../../types/run';
+import { humanize, iedLabel, isMetaKey, isRange, optionsFor } from '../../run/runDraft';
+import type { CatalogAttack, DraftAttack, DraftIed, FieldError, JsonObject, JsonValue } from '../../types/run';
 
 // Renders any attack template generically: numbers, booleans, strings, number
 // lists, {min,max} ranges and nested groups. Fields come from the core's
@@ -16,7 +16,10 @@ type Props = {
   attack: DraftAttack;
   template?: CatalogAttack;
   errors: FieldError[];
+  /** The run's IEDs; the target picker shows only when there are several. */
+  ieds: DraftIed[];
   onChange: (config: JsonObject) => void;
+  onTargetsChange: (targets: string[]) => void;
   onDuplicate: () => void;
   onRemove: () => void;
 };
@@ -28,7 +31,9 @@ function setIn(obj: JsonObject, path: string[], value: JsonValue): JsonObject {
   return { ...obj, [head]: setIn((child && typeof child === 'object' && !Array.isArray(child) ? child : {}) as JsonObject, rest, value) };
 }
 
-export default function AttackEditor({ index, attack, template, errors, onChange, onDuplicate, onRemove }: Props) {
+export default function AttackEditor({
+  index, attack, template, errors, ieds, onChange, onTargetsChange, onDuplicate, onRemove,
+}: Props) {
   const base = `attacks[${index}].config`;
   const err = (path: string[]) => errors.find(e => e.field === `${base}.${path.join('.')}`)?.message;
   const update = (path: string[], value: JsonValue) => onChange(setIn(attack.config, path, value));
@@ -120,10 +125,40 @@ export default function AttackEditor({ index, attack, template, errors, onChange
         </div>
       </div>
       {err(['attackType']) && <p className="mb-2 text-sm text-red-600">{err(['attackType'])}</p>}
+      {ieds.length > 1 && (
+        <TargetPicker ieds={ieds} targets={attack.targets} onChange={onTargetsChange}
+          error={errors.filter(e => e.field === `attacks[${index}].targets`).map(e => e.message).join(' · ') || undefined} />
+      )}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {renderEntries(attack.config, [])}
       </div>
     </div>
+  );
+}
+
+/** Which IEDs the attack runs on: one labelled segment in each chosen IED's stream. */
+function TargetPicker({ ieds, targets, error, onChange }: {
+  ieds: DraftIed[];
+  targets: string[];
+  error?: string;
+  onChange: (targets: string[]) => void;
+}) {
+  const toggle = (key: string, on: boolean) =>
+    onChange(on ? ieds.filter(i => i.key === key || targets.includes(i.key)).map(i => i.key) : targets.filter(t => t !== key));
+  return (
+    <fieldset className={`mb-4 rounded border px-3 py-2 ${error ? 'border-red-500 bg-red-50' : 'border-gray-300'}`}>
+      <legend className="px-1 text-sm font-medium">Target IEDs</legend>
+      <div className="flex flex-wrap gap-4">
+        {ieds.map((ied, i) => (
+          <label key={ied.key} className="flex items-center gap-2 text-sm">
+            <input type="checkbox" className="checkbox" checked={targets.includes(ied.key)}
+              onChange={e => toggle(ied.key, e.target.checked)} />
+            {iedLabel(ied, i)}
+          </label>
+        ))}
+      </div>
+      {error && <p className="mt-1 text-xs text-red-600">{error}</p>}
+    </fieldset>
   );
 }
 

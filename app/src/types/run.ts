@@ -47,11 +47,20 @@ export interface DatasetStructure {
   binaryClassification: boolean;
 }
 
-/** One attack in the wizard: which catalog template it came from and its edited config. */
+/** One publisher in the wizard. `key` is stable across renames; attacks target IEDs by key. */
+export interface DraftIed {
+  key: string;
+  setupIED: SetupIED;
+  gooseFlow: GooseFlow;
+}
+
+/** One attack in the wizard: which catalog template it came from, its edited config and the IEDs it runs on. */
 export interface DraftAttack {
   key: string;
   templateId: string;
   config: JsonObject;
+  /** Keys of the targeted IEDs. Ignored while the run has a single IED. */
+  targets: string[];
 }
 
 /** Everything the wizard edits. Persisted in the browser between steps. */
@@ -59,8 +68,7 @@ export interface RunDraft {
   name: string;
   randomSeed: number;
   format: OutputFormat;
-  setupIED: SetupIED;
-  gooseFlow: GooseFlow;
+  ieds: DraftIed[];
   benign: Benign;
   datasetStructure: DatasetStructure;
   attacks: DraftAttack[];
@@ -72,10 +80,13 @@ export interface RunSpec {
   randomSeed: number;
   output: { format: OutputFormat };
   benign: Benign;
-  setupIED: SetupIED;
-  gooseFlow: GooseFlow;
+  /** The publishers. Runs made before multi-IED support use setupIED/gooseFlow instead. */
+  ieds?: { setupIED: SetupIED; gooseFlow: GooseFlow }[];
+  setupIED?: SetupIED;
+  gooseFlow?: GooseFlow;
   datasetStructure: DatasetStructure;
-  attacks: { config: JsonObject }[];
+  /** `targets` are IED names; empty or absent on one-IED runs. */
+  attacks: { config: JsonObject; targets?: string[] }[];
 }
 
 export interface CatalogAttack {
