@@ -1,87 +1,68 @@
 import type { ReactNode } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import Header from '../common/Header';
+import { useNavigate } from 'react-router-dom';
+import { ArrowLeft as IconPrev, ArrowRight as IconNext } from 'lucide-react';
+import AppShell from './AppShell';
+import RunSheet from './RunSheet';
+import { Callout } from '../common/Fields';
 import { useRunDraft } from '../../context/runDraftContext';
-import { stepForField, type StepId } from '../../run/runDraft';
-
-const STEPS: { id: StepId; label: string; path: string }[] = [
-  { id: 'ied', label: 'IED Config', path: '/ied' },
-  { id: 'goose', label: 'GOOSE Flow', path: '/goose' },
-  { id: 'benign', label: 'Benign Traffic', path: '/benign' },
-  { id: 'attacks', label: 'Attacks', path: '/attacks' },
-  { id: 'generate', label: 'Generate', path: '/generate' },
-];
+import type { StepId } from '../../run/runDraft';
+import { STEPS } from './steps';
 
 type Props = {
   step: StepId;
-  icon: ReactNode;
   title: string;
-  subtitle: string;
+  subtitle: ReactNode;
   children: ReactNode;
   /** Replaces the default "Next" button on the last step. */
   primaryAction?: ReactNode;
 };
 
-export default function WizardLayout({ step, icon, title, subtitle, children, primaryAction }: Props) {
+/** A wizard step: the work area in the middle and the run sheet on the right. */
+export default function WizardLayout({ step, title, subtitle, children, primaryAction }: Props) {
   const navigate = useNavigate();
-  const { errors, catalogError, reloadCatalog } = useRunDraft();
+  const { catalogError, reloadCatalog } = useRunDraft();
   const index = STEPS.findIndex(s => s.id === step);
   const prev = STEPS[index - 1];
   const next = STEPS[index + 1];
-  const stepsWithErrors = new Set(errors.map(e => stepForField(e.field)));
 
   return (
-    <main className="min-h-screen bg-[#ECF0FF] flex flex-col">
-      <Header />
+    <AppShell>
+      <div className="min-[1180px]:grid min-[1180px]:grid-cols-[minmax(0,1fr)_360px] 2xl:grid-cols-[minmax(0,1fr)_400px]">
+        <main className="flex min-h-screen flex-col px-4 pt-6 sm:px-8 lg:px-10 lg:pt-8">
+          <header className="mb-5 max-w-3xl">
+            <h1 className="eng text-[30px] font-bold leading-tight tracking-[0.06em]">{title}</h1>
+            <p className="mt-1 text-[15px] text-ink-2">{subtitle}</p>
+          </header>
 
-      <ol className="flex flex-wrap justify-between gap-2 px-4 sm:px-16 py-6 text-sm font-medium">
-        {STEPS.map((s, i) => (
-          <li key={s.id} className="flex items-center gap-2">
-            <span className={`flex h-6 w-6 items-center justify-center rounded-full text-xs ${
-              s.id === step ? 'bg-[#0051A2] text-white' : 'bg-white text-gray-600'}`}>{i + 1}</span>
-            {s.id === step
-              ? <span className="text-[#0051A2]">{s.label}</span>
-              : <Link to={s.path} className="text-gray-600 hover:underline">{s.label}</Link>}
-            {stepsWithErrors.has(s.id) && (
-              <span className="h-2 w-2 rounded-full bg-red-500" title="This step has errors" />
-            )}
-          </li>
-        ))}
-      </ol>
-      <hr className="border border-gray-200" />
+          {catalogError && (
+            <div className="mb-4">
+              <Callout tone="warn" action={<button type="button" className="btn btn-ghost btn-sm" onClick={reloadCatalog}>Retry</button>}>
+                {catalogError} Start it with <code>./dev.ps1</code> (or <code>./dev.sh</code>) from the repository root.
+              </Callout>
+            </div>
+          )}
 
-      {catalogError && (
-        <div className="mx-4 sm:mx-8 mt-4 rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 flex flex-wrap items-center justify-between gap-2">
-          <span>{catalogError} Start it with <code>./dev.ps1</code> (or <code>./dev.sh</code>) from the repository root.</span>
-          <button type="button" className="underline" onClick={reloadCatalog}>Retry</button>
-        </div>
-      )}
+          <div className="flex flex-1 flex-col gap-4">{children}</div>
 
-      <div className="flex-1 px-4 sm:px-8 py-6 flex flex-col gap-6">
-        <section className="bg-white rounded-md shadow p-4 sm:p-6">
-          <h3 className="flex items-center gap-2 text-[#0051A2] text-lg mb-1 font-bold">
-            {icon}
-            {title}
-          </h3>
-          <p className="text-gray-600 mb-4">{subtitle}</p>
-          {children}
-        </section>
+          <footer className="sticky bottom-0 z-10 -mx-4 mt-8 flex items-center justify-between gap-4 border-t border-line bg-panel px-4 py-3 sm:-mx-8 sm:px-8 lg:-mx-10 lg:px-10">
+            {prev ? (
+              <button type="button" className="btn btn-ghost" onClick={() => navigate(prev.path)}>
+                <IconPrev className="h-4 w-4" aria-hidden /> {prev.label}
+              </button>
+            ) : <span />}
+            {primaryAction ?? (next && (
+              <button type="button" className="btn btn-primary" onClick={() => navigate(next.path)}>
+                Next: {next.label} <IconNext className="h-4 w-4" aria-hidden />
+              </button>
+            ))}
+          </footer>
+        </main>
+
+        <aside aria-label="Run sheet"
+          className="border-t border-line bg-sheet px-4 py-6 sm:px-8 min-[1180px]:sticky min-[1180px]:top-0 min-[1180px]:h-screen min-[1180px]:overflow-y-auto min-[1180px]:border-l min-[1180px]:border-t-0 min-[1180px]:px-6 min-[1180px]:py-8">
+          <RunSheet />
+        </aside>
       </div>
-
-      <footer className="flex justify-between gap-4 px-4 sm:px-8 pb-8">
-        {prev ? (
-          <button type="button" onClick={() => navigate(prev.path)}
-            className="border border-gray-800 bg-gray-500 hover:bg-gray-700 text-white font-medium px-6 py-2 rounded">
-            &lt; Previous
-          </button>
-        ) : <span />}
-        {primaryAction ?? (next && (
-          <button type="button" onClick={() => navigate(next.path)}
-            className="border border-blue-800 bg-blue-500 hover:bg-blue-700 text-white font-medium px-6 py-2 rounded">
-            Next &gt;
-          </button>
-        ))}
-      </footer>
-    </main>
+    </AppShell>
   );
 }

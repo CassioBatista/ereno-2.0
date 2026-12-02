@@ -1,11 +1,148 @@
 @import 'tailwindcss';
+@import '@fontsource/barlow/400.css';
+@import '@fontsource/barlow/500.css';
+@import '@fontsource/barlow/600.css';
+@import '@fontsource/barlow-condensed/500.css';
+@import '@fontsource/barlow-condensed/600.css';
+@import '@fontsource/barlow-condensed/700.css';
+@import '@fontsource/jetbrains-mono/400.css';
+@import '@fontsource/jetbrains-mono/500.css';
 
-@import '@skeletonlabs/skeleton';
-@import '@skeletonlabs/skeleton/optional/presets';
-@import '@skeletonlabs/skeleton/themes/cerberus';
+/*
+ * Panel Nameplates: the UI borrows a substation relay panel's labelling.
+ * Panel grey ground, black laminate plates with engraved caps, and laminate
+ * colours that state a role: blue = benign / primary, red = attack / error,
+ * yellow = warning, green = finished.
+ */
+@theme {
+  --color-panel: #cbd0cc;
+  --color-sheet: #dde1de;
+  --color-field: #ffffff;
+  --color-line: #b2b8b4;
+  --color-line-strong: #8e9590;
+  --color-ink: #1c1c1a;
+  --color-ink-2: #343a36;
+  --color-muted: #474d49;
 
+  --color-laminate: #1c1c1a;
+  --color-laminate-2: #2c2c29;
+  --color-laminate-line: #3d3d39;
+  --color-engrave: #f4f4f0;
+  --color-engrave-dim: #a8a8a0;
 
-body {
-  background-color: #ECF0FF;
-  color: #1f2937
+  --color-benign: #1f4e8c;
+  --color-benign-deep: #173c6c;
+  --color-benign-tint: #dde6f2;
+  --color-attack: #b3201f;
+  --color-attack-deep: #8e1918;
+  --color-attack-tint: #f7e4e3;
+  --color-warn: #e2b007;
+  --color-warn-ink: #5e4700;
+  --color-warn-tint: #faf0cc;
+  --color-ok: #1e6b3a;
+  --color-ok-tint: #dcefe2;
+
+  --font-sans: 'Barlow', system-ui, sans-serif;
+  --font-eng: 'Barlow Condensed', 'Barlow', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, Consolas, monospace;
+}
+
+@layer base {
+  html { background: var(--color-panel); }
+  body {
+    background: var(--color-panel);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 15px;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+  }
+  ::selection { background: var(--color-benign-tint); color: var(--color-ink); }
+  :focus-visible { outline: 2px solid var(--color-benign); outline-offset: 2px; }
+  input[type='checkbox'] { accent-color: var(--color-benign); width: 16px; height: 16px; }
+  code, kbd, samp, pre { font-family: var(--font-mono); }
+  * { scrollbar-width: thin; scrollbar-color: var(--color-line-strong) transparent; }
+}
+
+@layer components {
+  /* Engraved lettering: condensed, tracked capitals. */
+  .eng {
+    font-family: var(--font-eng);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+  .figures { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+  /* A laminate plate: black face with a slight bevel, engraved text. */
+  .plate {
+    background: var(--color-laminate);
+    color: var(--color-engrave);
+    border-radius: 3px;
+    box-shadow: inset 0 0 0 1px #000, inset 0 1px 0 0 #45453f;
+  }
+  .plate-benign { background: var(--color-benign); box-shadow: inset 0 0 0 1px var(--color-benign-deep), inset 0 1px 0 0 #3a68a6; }
+  .plate-attack { background: var(--color-attack); box-shadow: inset 0 0 0 1px var(--color-attack-deep), inset 0 1px 0 0 #cc4241; }
+  .plate-warn { background: var(--color-warn); color: var(--color-ink); box-shadow: inset 0 0 0 1px #b48c00, inset 0 1px 0 0 #f0c938; }
+  .plate-ok { background: var(--color-ok); box-shadow: inset 0 0 0 1px #144a28, inset 0 1px 0 0 #2f8a50; }
+  .plate-idle { background: #55554f; box-shadow: inset 0 0 0 1px #3d3d39, inset 0 1px 0 0 #6d6d66; }
+
+  .input {
+    height: 36px;
+    width: 100%;
+    border: 1px solid var(--color-line-strong);
+    border-radius: 2px;
+    background: var(--color-field);
+    padding: 0 10px;
+    color: var(--color-ink);
+    transition: border-color 120ms ease-out, box-shadow 120ms ease-out;
+  }
+  .input:hover { border-color: #6f7671; }
+  .input:focus { outline: none; border-color: var(--color-benign); box-shadow: 0 0 0 3px var(--color-benign-tint); }
+  .input[aria-invalid='true'] { border-color: var(--color-attack); background: #fffafa; }
+  .input[aria-invalid='true']:focus { box-shadow: 0 0 0 3px var(--color-attack-tint); }
+  select.input { padding-right: 28px; }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 36px;
+    padding: 0 16px;
+    border-radius: 2px;
+    border: 1px solid transparent;
+    font-weight: 600;
+    font-size: 14px;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 120ms ease-out, border-color 120ms ease-out, color 120ms ease-out;
+  }
+  .btn:disabled { cursor: not-allowed; opacity: 0.55; }
+  .btn-primary { background: var(--color-benign); color: #fff; border-color: var(--color-benign-deep); }
+  .btn-primary:not(:disabled):hover { background: var(--color-benign-deep); }
+  .btn-ghost { background: var(--color-sheet); color: var(--color-ink); border-color: var(--color-line-strong); }
+  .btn-ghost:not(:disabled):hover { background: #fff; border-color: #6f7671; }
+  .btn-danger { background: transparent; color: var(--color-attack-deep); border-color: var(--color-attack); }
+  .btn-danger:not(:disabled):hover { background: var(--color-attack-tint); }
+  .btn-sm { min-height: 30px; padding: 0 10px; font-size: 13px; }
+  .btn-icon { min-height: 32px; width: 32px; padding: 0; }
+
+  .link { color: var(--color-benign); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+  .link:hover { color: var(--color-benign-deep); }
+
+  /* A value that just changed reads out for a moment. */
+  .readout { animation: readout 900ms cubic-bezier(0.16, 1, 0.3, 1); border-radius: 2px; }
+  @keyframes readout {
+    from { background-color: var(--color-warn-tint); box-shadow: 0 0 0 3px var(--color-warn-tint); }
+    to { background-color: transparent; box-shadow: 0 0 0 3px transparent; }
+  }
+  /* The one error expression: a red hairline outline (paired with a red pip in markup). */
+  .has-error { outline: 1px solid var(--color-attack); outline-offset: 2px; }
+
+  .pulse-dot { animation: pulse-dot 1.4s ease-in-out infinite; }
+  @keyframes pulse-dot { 50% { opacity: 0.35; } }
+
+  @media (prefers-reduced-motion: reduce) {
+    .readout, .pulse-dot { animation: none; }
+  }
 }

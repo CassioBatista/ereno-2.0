@@ -1,11 +1,12 @@
+import Nameplate, { type PlateTone } from '../../components/common/Nameplate';
 import type { RunState } from '../../types/run';
 
-const STYLE: Record<RunState, string> = {
-  QUEUED: 'bg-gray-100 text-gray-700',
-  RUNNING: 'bg-blue-100 text-blue-800',
-  SUCCEEDED: 'bg-green-100 text-green-800',
-  FAILED: 'bg-red-100 text-red-800',
-  CANCELLED: 'bg-amber-100 text-amber-800',
+const TONE: Record<RunState, PlateTone> = {
+  QUEUED: 'idle',
+  RUNNING: 'idle',
+  SUCCEEDED: 'ok',
+  FAILED: 'attack',
+  CANCELLED: 'warn',
 };
 
 const LABEL: Record<RunState, string> = {
@@ -17,6 +18,10 @@ const LABEL: Record<RunState, string> = {
 };
 
 export default function RunStateBadge({ state }: { state: RunState }) {
-  return <span className={`rounded px-2 py-0.5 text-xs font-semibold ${STYLE[state]}`}>{LABEL[state]}</span>;
+  return (
+    <Nameplate tone={TONE[state]} className="gap-1.5 px-1.5 py-0 text-[12px]">
+      {state === 'RUNNING' && <span className="pulse-dot h-1.5 w-1.5 rounded-full bg-warn" aria-hidden />}
+      {LABEL[state]}
+    </Nameplate>
+  );
 }
-

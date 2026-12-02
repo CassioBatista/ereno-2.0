@@ -1,5 +1,5 @@
 import { useCallback, useContext, useEffect, useState } from 'react';
-import { Library as IconLibrary } from 'lucide-react';
+import { FieldGroup } from '../../components/common/Fields';
 import AuthContext from '../../context/authContext';
 import { useRunDraft } from '../../context/runDraftContext';
 import { normalizeDraft } from '../../run/runDraft';
@@ -23,12 +23,9 @@ export default function PresetsPanel() {
   if (!auth?.authEnabled || !uid) return null;
 
   return (
-    <div className="mt-6 border border-gray-200 rounded-md p-4 sm:p-6">
-      <h4 className="flex items-center gap-2 font-semibold text-[#0051A2] mb-2">
-        <IconLibrary className="w-4 h-4" /> My presets
-      </h4>
-      <div className="flex flex-wrap gap-2 mb-3">
-        <button type="button" className="bg-blue-500 hover:bg-blue-700 text-white text-sm px-3 py-1.5 rounded"
+    <FieldGroup title="My presets" description="Saved configurations of every step, kept in your account.">
+      <div className="mb-3 flex flex-wrap items-center gap-3">
+        <button type="button" className="btn btn-ghost btn-sm"
           onClick={async () => {
             const name = draft.name.trim() || `Preset ${new Date().toLocaleString()}`;
             await savePreset(uid, name, draft);
@@ -37,21 +34,21 @@ export default function PresetsPanel() {
           }}>
           Save current configuration
         </button>
-        {status && <span className="text-sm text-gray-600 self-center">{status}</span>}
+        {status && <span role="status" className="text-sm text-ink-2">{status}</span>}
       </div>
       {presets.length === 0 ? (
-        <p className="text-sm text-gray-500">No presets saved yet.</p>
+        <p className="text-sm text-muted">No presets saved yet.</p>
       ) : (
-        <ul className="divide-y divide-gray-100">
+        <ul className="divide-y divide-line">
           {presets.map(p => (
             <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
-              <span><b>{p.name}</b> <span className="text-gray-500">· {new Date(p.savedAt).toLocaleString()}</span></span>
-              <span className="flex gap-3">
-                <button type="button" className="text-blue-700 underline" onClick={() => {
+              <span><b>{p.name}</b> <span className="figures text-[12px] text-muted">· {new Date(p.savedAt).toLocaleString()}</span></span>
+              <span className="flex gap-4">
+                <button type="button" className="link" onClick={() => {
                   replace(normalizeDraft(p.draft));
                   setStatus(`Loaded “${p.name}”.`);
                 }}>Load</button>
-                <button type="button" className="text-red-700 underline" onClick={async () => {
+                <button type="button" className="text-attack-deep underline underline-offset-[3px]" onClick={async () => {
                   await deletePreset(uid, p.id);
                   refresh();
                 }}>Delete</button>
@@ -60,6 +57,6 @@ export default function PresetsPanel() {
           ))}
         </ul>
       )}
-    </div>
+    </FieldGroup>
   );
 }

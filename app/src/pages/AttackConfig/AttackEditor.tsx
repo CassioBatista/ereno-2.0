@@ -1,7 +1,9 @@
 import { useState } from 'react';
-import { Trash2 as IconTrash, Copy as IconCopy } from 'lucide-react';
+import { Check as IconCheck, Copy as IconCopy, Trash2 as IconTrash } from 'lucide-react';
 import { CheckboxField, NumberField, SelectField, TextField } from '../../components/common/Fields';
+import Nameplate from '../../components/common/Nameplate';
 import { humanize, iedLabel, isMetaKey, isRange, optionsFor } from '../../run/runDraft';
+import { attackCode } from '../../run/runSheet';
 import type { CatalogAttack, DraftAttack, DraftIed, FieldError, JsonObject, JsonValue } from '../../types/run';
 
 // Renders any attack template generically: numbers, booleans, strings, number
@@ -79,8 +81,8 @@ export default function AttackEditor({
     }
     if (value && typeof value === 'object' && isRange(value)) {
       return (
-        <div key={id} className="flex flex-col min-w-0">
-          <span className="font-medium mb-1 text-sm">{humanize(key)}</span>
+        <div key={id} role="group" aria-label={humanize(key)} className="flex min-w-0 flex-col rounded-[2px] border border-line px-3 pb-3 pt-2">
+          <span className="mb-1.5 text-[13px] font-semibold">{humanize(key)}</span>
           <div className="grid grid-cols-2 gap-2">
             <NumberField label="min" value={value.min} error={err([...path, 'min'])} onChange={v => update([...path, 'min'], v)} />
             <NumberField label="max" value={value.max} error={err([...path, 'max'])} onChange={v => update([...path, 'max'], v)} />
@@ -90,9 +92,9 @@ export default function AttackEditor({
     }
     if (value && typeof value === 'object') {
       return (
-        <fieldset key={id} className="col-span-full border border-gray-200 rounded-md p-3">
-          <legend className="px-1 text-sm font-semibold text-[#0051A2]">{humanize(key)}</legend>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">{renderEntries(value as JsonObject, path)}</div>
+        <fieldset key={id} className="col-span-full rounded-[2px] border border-line px-3 pb-3">
+          <legend className="px-1 text-[13px] font-semibold">{humanize(key)}</legend>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-3">{renderEntries(value as JsonObject, path)}</div>
         </fieldset>
       );
     }
@@ -103,36 +105,38 @@ export default function AttackEditor({
     errors.filter(e => e.field.startsWith(`${base}.${path.join('.')}.`)).map(e => `${e.field.slice(base.length + 1)}: ${e.message}`).join(' · ') || undefined;
 
   return (
-    <div className="border border-blue-500 rounded-md p-4 sm:p-6 mt-4">
-      <div className="flex flex-wrap items-start justify-between gap-2 mb-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="rounded bg-[#0051A2] px-2 py-0.5 text-xs font-bold text-white uppercase">{template?.uc ?? '?'}</span>
-            <span className="font-semibold">{String(attack.config.attackType)}</span>
-            <span className="text-xs text-gray-500">({attack.templateId})</span>
+    <article className="rounded-[3px] border border-line bg-sheet">
+      <header className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-4 py-3 sm:px-5">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Nameplate tone="attack">{attackCode(attack.templateId, attack.config.attackType)}</Nameplate>
+            <h2 className="text-[16px] font-semibold">{String(attack.config.attackType).replace(/_/g, ' ')}</h2>
+            <span className="figures text-[12px] text-muted">segment {index + 1}</span>
           </div>
-          {description && <p className="text-sm text-gray-600 mt-1">{description}</p>}
+          {description && <p className="mt-1 max-w-[70ch] text-[13.5px] text-ink-2">{description}</p>}
         </div>
         <div className="flex gap-2">
-          <button type="button" onClick={onDuplicate} title="Duplicate"
-            className="p-2 rounded border border-blue-300 bg-blue-100 text-blue-600 hover:bg-blue-200">
-            <IconCopy size={20} />
+          <button type="button" onClick={onDuplicate} aria-label="Duplicate attack" title="Duplicate"
+            className="btn btn-ghost btn-icon">
+            <IconCopy className="h-4 w-4" aria-hidden />
           </button>
-          <button type="button" onClick={onRemove} title="Remove"
-            className="p-2 rounded border border-red-300 bg-red-100 text-red-600 hover:bg-red-200">
-            <IconTrash size={20} />
+          <button type="button" onClick={onRemove} aria-label="Remove attack" title="Remove"
+            className="btn btn-danger btn-icon ml-2">
+            <IconTrash className="h-4 w-4" aria-hidden />
           </button>
         </div>
-      </div>
-      {err(['attackType']) && <p className="mb-2 text-sm text-red-600">{err(['attackType'])}</p>}
+      </header>
+      <div className="px-4 py-4 sm:px-5">
+      {err(['attackType']) && <p className="mb-2 text-sm font-medium text-attack-deep">{err(['attackType'])}</p>}
       {ieds.length > 1 && (
         <TargetPicker ieds={ieds} targets={attack.targets} onChange={onTargetsChange}
           error={errors.filter(e => e.field === `attacks[${index}].targets`).map(e => e.message).join(' · ') || undefined} />
       )}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-3">
         {renderEntries(attack.config, [])}
       </div>
-    </div>
+      </div>
+    </article>
   );
 }
 
@@ -146,18 +150,24 @@ function TargetPicker({ ieds, targets, error, onChange }: {
   const toggle = (key: string, on: boolean) =>
     onChange(on ? ieds.filter(i => i.key === key || targets.includes(i.key)).map(i => i.key) : targets.filter(t => t !== key));
   return (
-    <fieldset className={`mb-4 rounded border px-3 py-2 ${error ? 'border-red-500 bg-red-50' : 'border-gray-300'}`}>
-      <legend className="px-1 text-sm font-medium">Target IEDs</legend>
-      <div className="flex flex-wrap gap-4">
-        {ieds.map((ied, i) => (
-          <label key={ied.key} className="flex items-center gap-2 text-sm">
-            <input type="checkbox" className="checkbox" checked={targets.includes(ied.key)}
-              onChange={e => toggle(ied.key, e.target.checked)} />
-            {iedLabel(ied, i)}
-          </label>
-        ))}
+    <fieldset className={`mb-4 rounded-[2px] border px-3 pb-3 ${error ? 'border-attack bg-attack-tint' : 'border-line'}`}>
+      <legend className="px-1 text-[13px] font-semibold">Target IEDs</legend>
+      <div className="flex flex-wrap gap-2">
+        {ieds.map((ied, i) => {
+          const on = targets.includes(ied.key);
+          return (
+            <label key={ied.key} className={`eng flex cursor-pointer items-center gap-2 rounded-[2px] border px-2.5 py-1 text-[14px] font-semibold tracking-[0.1em] transition-colors duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-benign ${
+              on ? 'plate border-laminate' : 'border-line-strong bg-field text-ink-2 hover:border-ink'}`}>
+              <input type="checkbox" className="sr-only" checked={on} onChange={e => toggle(ied.key, e.target.checked)} />
+              <span aria-hidden className={`grid h-3.5 w-3.5 place-items-center rounded-[1px] border ${on ? 'border-engrave bg-engrave text-ink' : 'border-line-strong'}`}>
+                {on && <IconCheck className="h-3 w-3" strokeWidth={3} />}
+              </span>
+              {iedLabel(ied, i)}
+            </label>
+          );
+        })}
       </div>
-      {error && <p className="mt-1 text-xs text-red-600">{error}</p>}
+      {error && <p className="mt-1.5 text-xs font-medium text-attack-deep">{error}</p>}
     </fieldset>
   );
 }
@@ -168,9 +178,11 @@ function RulesEditor({ value, error, onChange }: { value: JsonValue; error?: str
 
   return (
     <div className="col-span-full flex flex-col">
-      <span className="font-medium mb-1 text-sm">Rules (JSON)</span>
+      <span className="mb-1 text-[13px] font-medium text-ink-2">Rules (JSON)</span>
       <textarea
-        className={`font-mono text-xs border rounded p-2 min-h-56 ${parseError || error ? 'border-red-500 bg-red-50' : 'border-gray-300'}`}
+        aria-label="Rules (JSON)"
+        aria-invalid={parseError || error ? true : undefined}
+        className="input h-auto min-h-56 py-2 font-mono text-xs leading-relaxed"
         spellCheck={false}
         value={text}
         onChange={e => {
@@ -184,13 +196,13 @@ function RulesEditor({ value, error, onChange }: { value: JsonValue; error?: str
           }
         }}
       />
-      <span className="mt-1 text-xs text-gray-500">
+      <span className="mt-1 text-xs text-muted">
         Slots <code>{'{"r0": {op, field, value, fraction, when}}'}</code> applied in key order.
         ops: set, add, scale, drop, duplicate · fields: cbStatus, stNum, sqNum, gooseTimeAllowedtoLive, confRev, t, timestamp
         (t/timestamp in seconds, add only) · when.cmp: always, eq, ne, gt, lt, gte, lte.
       </span>
-      {parseError && <span className="mt-1 text-xs text-red-600">Invalid JSON: {parseError}</span>}
-      {!parseError && error && <span className="mt-1 text-xs text-red-600">{error}</span>}
+      {parseError && <span className="mt-1 text-xs font-medium text-attack-deep">Invalid JSON: {parseError}</span>}
+      {!parseError && error && <span className="mt-1 text-xs font-medium text-attack-deep">{error}</span>}
     </div>
   );
 }

@@ -1,0 +1,168 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-02T00:00:00Z",
+  "title": "Design System: ERENO 2.0",
+  "extensions": {
+    "colorMeta": {
+      "panel-grey": { "role": "neutral", "displayName": "Panel Grey", "tonalRamp": ["#2a2d2b", "#434744", "#5f6460", "#7c827e", "#9aa09c", "#b4bab6", "#cbd0cc", "#e6e9e7"] },
+      "sheet-grey": { "role": "neutral", "displayName": "Sheet Grey", "tonalRamp": ["#2c2f2d", "#464a47", "#626763", "#808581", "#9ea39f", "#bcc1bd", "#dde1de", "#f0f2f0"] },
+      "field-white": { "role": "neutral", "displayName": "Field White", "tonalRamp": ["#262626", "#404040", "#5c5c5c", "#7a7a7a", "#999999", "#bdbdbd", "#e0e0e0", "#ffffff"] },
+      "hairline": { "role": "neutral", "displayName": "Hairline", "tonalRamp": ["#262927", "#3e423f", "#5a5e5b", "#767c78", "#939995", "#b2b8b4", "#ced3d0", "#e8ebe9"] },
+      "hairline-strong": { "role": "neutral", "displayName": "Hairline Strong", "tonalRamp": ["#232624", "#3a3e3b", "#555a56", "#6f7671", "#8e9590", "#aab0ac", "#c7ccc9", "#e3e6e4"] },
+      "ink": { "role": "neutral", "displayName": "Ink", "tonalRamp": ["#1c1c1a", "#33332f", "#4b4b46", "#65655f", "#80807a", "#9d9d97", "#bdbdb7", "#e0e0dc"] },
+      "ink-2": { "role": "neutral", "displayName": "Ink 2", "tonalRamp": ["#1f2321", "#343a36", "#4a514c", "#626a65", "#7c847f", "#989f9a", "#b8beba", "#dcdfdd"] },
+      "muted": { "role": "neutral", "displayName": "Muted", "tonalRamp": ["#1f2220", "#333734", "#474d49", "#5f6661", "#79807b", "#959b97", "#b5bab7", "#dadddb"] },
+      "laminate-black": { "role": "neutral", "displayName": "Laminate Black", "tonalRamp": ["#000000", "#1c1c1a", "#2c2c29", "#3d3d39", "#55554f", "#6d6d66", "#a8a8a0", "#f4f4f0"] },
+      "laminate-raised": { "role": "neutral", "displayName": "Laminate Raised", "tonalRamp": ["#000000", "#1c1c1a", "#2c2c29", "#3d3d39", "#55554f", "#6d6d66", "#a8a8a0", "#f4f4f0"] },
+      "laminate-line": { "role": "neutral", "displayName": "Laminate Line", "tonalRamp": ["#000000", "#1c1c1a", "#2c2c29", "#3d3d39", "#55554f", "#6d6d66", "#a8a8a0", "#f4f4f0"] },
+      "laminate-idle": { "role": "neutral", "displayName": "Idle Laminate", "tonalRamp": ["#000000", "#1c1c1a", "#2c2c29", "#3d3d39", "#55554f", "#6d6d66", "#a8a8a0", "#f4f4f0"] },
+      "engrave": { "role": "neutral", "displayName": "Engraving", "tonalRamp": ["#1c1c1a", "#3d3d39", "#55554f", "#6d6d66", "#8a8a82", "#a8a8a0", "#d0d0c9", "#f4f4f0"] },
+      "engrave-dim": { "role": "neutral", "displayName": "Engraving Dim", "tonalRamp": ["#1c1c1a", "#3d3d39", "#55554f", "#6d6d66", "#8a8a82", "#a8a8a0", "#d0d0c9", "#f4f4f0"] },
+      "benign-blue": { "role": "primary", "displayName": "Laminate Benign Blue", "tonalRamp": ["#0e2340", "#173c6c", "#1f4e8c", "#3a68a6", "#6289bd", "#93b0d6", "#c2d3ea", "#dde6f2"] },
+      "benign-blue-deep": { "role": "primary", "displayName": "Benign Blue Deep", "tonalRamp": ["#0e2340", "#173c6c", "#1f4e8c", "#3a68a6", "#6289bd", "#93b0d6", "#c2d3ea", "#dde6f2"] },
+      "benign-tint": { "role": "primary", "displayName": "Benign Tint", "tonalRamp": ["#0e2340", "#173c6c", "#1f4e8c", "#3a68a6", "#6289bd", "#93b0d6", "#c2d3ea", "#dde6f2"] },
+      "attack-red": { "role": "secondary", "displayName": "Signal Attack Red", "tonalRamp": ["#4f0b0b", "#8e1918", "#b3201f", "#cc4241", "#db7372", "#e9a3a2", "#f2cbca", "#f7e4e3"] },
+      "attack-red-deep": { "role": "secondary", "displayName": "Attack Red Deep", "tonalRamp": ["#4f0b0b", "#8e1918", "#b3201f", "#cc4241", "#db7372", "#e9a3a2", "#f2cbca", "#f7e4e3"] },
+      "attack-tint": { "role": "secondary", "displayName": "Attack Tint", "tonalRamp": ["#4f0b0b", "#8e1918", "#b3201f", "#cc4241", "#db7372", "#e9a3a2", "#f2cbca", "#f7e4e3"] },
+      "warn-yellow": { "role": "tertiary", "displayName": "Warning Yellow", "tonalRamp": ["#3a2c00", "#5e4700", "#b48c00", "#e2b007", "#f0c938", "#f5d970", "#f8e7a8", "#faf0cc"] },
+      "warn-ink": { "role": "tertiary", "displayName": "Warning Ink", "tonalRamp": ["#3a2c00", "#5e4700", "#b48c00", "#e2b007", "#f0c938", "#f5d970", "#f8e7a8", "#faf0cc"] },
+      "warn-tint": { "role": "tertiary", "displayName": "Warning Tint", "tonalRamp": ["#3a2c00", "#5e4700", "#b48c00", "#e2b007", "#f0c938", "#f5d970", "#f8e7a8", "#faf0cc"] },
+      "ok-green": { "role": "tertiary", "displayName": "Finished Green", "tonalRamp": ["#0b2a16", "#144a28", "#1e6b3a", "#2f8a50", "#5aa676", "#8fc4a1", "#bfdec9", "#dcefe2"] },
+      "ok-tint": { "role": "tertiary", "displayName": "Finished Tint", "tonalRamp": ["#0b2a16", "#144a28", "#1e6b3a", "#2f8a50", "#5aa676", "#8fc4a1", "#bfdec9", "#dcefe2"] }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display", "purpose": "Step and page titles, engraved uppercase; the selected IED's large nameplate name." },
+      "headline": { "displayName": "Headline", "purpose": "The Run sheet heading." },
+      "title": { "displayName": "Title", "purpose": "Field-group titles; also the button weight and size family." },
+      "body": { "displayName": "Body", "purpose": "Subtitles and prose." },
+      "body-small": { "displayName": "Body Small", "purpose": "Field labels; hints and validation messages run at 12px." },
+      "plate": { "displayName": "Plate", "purpose": "Engraved lettering on nameplates, IED tabs and rail items." },
+      "label": { "displayName": "Engraved Label", "purpose": "Keys above values, table heads, the rail group label." },
+      "figures": { "displayName": "Figures", "purpose": "Identifiers, seeds, MACs, counts and numeric inputs, tabular." }
+    },
+    "shadows": [
+      { "name": "plate-bevel", "value": "inset 0 0 0 1px #000, inset 0 1px 0 0 #45453f", "purpose": "Black IED plate bevel; each tone has its own pair (benign: #173c6c / #3a68a6, attack: #8e1918 / #cc4241, warn: #b48c00 / #f0c938, ok: #144a28 / #2f8a50, idle: #3d3d39 / #6d6d66)." },
+      { "name": "focus-halo", "value": "0 0 0 3px var(--color-benign-tint)", "purpose": "Input focus; var(--color-attack-tint) when invalid." },
+      { "name": "readout-flash", "value": "0 0 0 3px var(--color-warn-tint)", "purpose": "Start frame of the readout highlight, fading to transparent." }
+    ],
+    "motion": [
+      { "name": "state-colour", "value": "120ms ease-out", "purpose": "Button and input colour, border and halo transitions." },
+      { "name": "rail-hover", "value": "150ms", "purpose": "Rail item and IED tab colour transitions." },
+      { "name": "readout", "value": "900ms cubic-bezier(0.16, 1, 0.3, 1)", "purpose": "A run-sheet value that just changed flashes the warn tint and fades; never on first render; off under reduced motion." },
+      { "name": "pulse-dot", "value": "1.4s ease-in-out infinite (opacity to 0.35)", "purpose": "The running state: the yellow dot on a running plate and the current step-meter cell; off under reduced motion." }
+    ],
+    "breakpoints": [
+      { "name": "sm", "value": "640px", "purpose": "Work-area gutter widens to 32px." },
+      { "name": "lg", "value": "1024px", "purpose": "Top bar becomes the 232px sticky rail; gutter 40px." },
+      { "name": "sheet-dock", "value": "1180px", "purpose": "Run sheet docks beside the work area at 360px, sticky and full height." },
+      { "name": "2xl", "value": "1536px", "purpose": "Run sheet widens to 400px." }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one forward action per view (Next, Generate), bottom-right in the sticky footer.",
+      "html": "<button class=\"ds-btn ds-btn-primary\">Next: GOOSE Flow <svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 12h14\"/><path d=\"m12 5 7 7-7 7\"/></svg></button>",
+      "css": ".ds-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 36px; padding: 0 16px; border-radius: 2px; border: 1px solid transparent; font-family: 'Barlow', system-ui, sans-serif; font-weight: 600; font-size: 14px; white-space: nowrap; cursor: pointer; transition: background-color 120ms ease-out, border-color 120ms ease-out, color 120ms ease-out; } .ds-btn:focus-visible { outline: 2px solid #1f4e8c; outline-offset: 2px; } .ds-btn-primary { background: #1f4e8c; color: #fff; border-color: #173c6c; } .ds-btn-primary:hover { background: #173c6c; }"
+    },
+    {
+      "name": "Ghost Button",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "Back, Retry and secondary actions.",
+      "html": "<button class=\"ds-btn-ghost\">Retry</button>",
+      "css": ".ds-btn-ghost { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 16px; border-radius: 2px; border: 1px solid #8e9590; background: #dde1de; color: #1c1c1a; font-family: 'Barlow', system-ui, sans-serif; font-weight: 600; font-size: 14px; cursor: pointer; transition: background-color 120ms ease-out, border-color 120ms ease-out; } .ds-btn-ghost:hover { background: #fff; border-color: #6f7671; } .ds-btn-ghost:focus-visible { outline: 2px solid #1f4e8c; outline-offset: 2px; }"
+    },
+    {
+      "name": "Danger Button",
+      "kind": "button",
+      "refersTo": "button-danger",
+      "description": "Removal and cancellation only.",
+      "html": "<button class=\"ds-btn-danger\">Cancel run</button>",
+      "css": ".ds-btn-danger { display: inline-flex; align-items: center; min-height: 36px; padding: 0 16px; border-radius: 2px; border: 1px solid #b3201f; background: transparent; color: #8e1918; font-family: 'Barlow', system-ui, sans-serif; font-weight: 600; font-size: 14px; cursor: pointer; transition: background-color 120ms ease-out; } .ds-btn-danger:hover { background: #f7e4e3; } .ds-btn-danger:focus-visible { outline: 2px solid #1f4e8c; outline-offset: 2px; }"
+    },
+    {
+      "name": "Text Field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Labelled input; identifiers switch to the mono face. Invalid state shown on the second field.",
+      "html": "<div class=\"ds-field\"><label class=\"ds-label\">GoCB reference</label><input class=\"ds-input ds-mono\" value=\"LD/LLN0$GO$gcblA\"><span class=\"ds-hint\">e.g. LD/LLN0$GO$gcblA</span></div><div class=\"ds-field\"><label class=\"ds-label\">Min time (ms)</label><input class=\"ds-input ds-mono\" aria-invalid=\"true\" value=\"-4\"><span class=\"ds-err\">Must be at least 1.</span></div>",
+      "css": ".ds-field { display: flex; flex-direction: column; margin-bottom: 12px; font-family: 'Barlow', system-ui, sans-serif; } .ds-label { margin-bottom: 4px; font-size: 13px; font-weight: 500; color: #343a36; } .ds-input { height: 36px; width: 100%; border: 1px solid #8e9590; border-radius: 2px; background: #fff; padding: 0 10px; color: #1c1c1a; font-size: 15px; transition: border-color 120ms ease-out, box-shadow 120ms ease-out; } .ds-input:hover { border-color: #6f7671; } .ds-input:focus { outline: none; border-color: #1f4e8c; box-shadow: 0 0 0 3px #dde6f2; } .ds-input[aria-invalid='true'] { border-color: #b3201f; background: #fffafa; } .ds-input[aria-invalid='true']:focus { box-shadow: 0 0 0 3px #f7e4e3; } .ds-mono { font-family: 'JetBrains Mono', ui-monospace, monospace; font-variant-numeric: tabular-nums; font-size: 13px; } .ds-hint { margin-top: 4px; font-size: 12px; color: #474d49; } .ds-err { margin-top: 4px; font-size: 12px; font-weight: 500; color: #8e1918; }"
+    },
+    {
+      "name": "Rail Navigation",
+      "kind": "nav",
+      "refersTo": "rail-item-active",
+      "description": "Black laminate rail with numbered engraved steps; the active step is a white plate; a step with errors carries the outline and pip.",
+      "html": "<nav class=\"ds-rail\"><span class=\"ds-brand\">ERENO 2.0</span><a class=\"ds-rail-item ds-active\"><span class=\"ds-num\">1</span><span>IED Config</span></a><a class=\"ds-rail-item ds-has-error\"><span class=\"ds-num\">2</span><span>GOOSE Flow</span><span class=\"ds-pip\"></span></a><a class=\"ds-rail-item\"><span class=\"ds-num\">3</span><span>Benign Traffic</span></a></nav>",
+      "css": ".ds-rail { display: flex; flex-direction: column; gap: 4px; width: 232px; padding: 20px 16px; background: #1c1c1a; color: #f4f4f0; } .ds-brand { font-family: 'Barlow Condensed', 'Barlow', sans-serif; text-transform: uppercase; font-size: 26px; font-weight: 700; letter-spacing: 0.14em; padding: 4px 10px 20px; } .ds-rail-item { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 3px; color: #a8a8a0; font-family: 'Barlow Condensed', 'Barlow', sans-serif; text-transform: uppercase; font-size: 15px; font-weight: 600; letter-spacing: 0.07em; cursor: pointer; transition: background-color 150ms, color 150ms; } .ds-rail-item:hover { background: #2c2c29; color: #f4f4f0; } .ds-rail-item:focus-visible { outline: 2px solid #1f4e8c; outline-offset: 2px; } .ds-num { display: grid; place-items: center; width: 24px; height: 24px; border: 1px solid #3d3d39; border-radius: 2px; font-family: 'JetBrains Mono', monospace; font-size: 12px; letter-spacing: 0; } .ds-active { background: #f4f4f0; color: #1c1c1a; } .ds-active:hover { background: #f4f4f0; color: #1c1c1a; } .ds-active .ds-num { background: #1c1c1a; border-color: #1c1c1a; color: #f4f4f0; } .ds-has-error { outline: 1px solid #b3201f; outline-offset: 2px; } .ds-pip { margin-left: auto; width: 6px; height: 6px; border-radius: 50%; background: #b3201f; }"
+    },
+    {
+      "name": "Nameplates",
+      "kind": "chip",
+      "refersTo": "plate-ied",
+      "description": "The engraved plate in each role tone: IED, benign, attack, warning, finished, idle.",
+      "html": "<div class=\"ds-plates\"><span class=\"ds-plate\">Protection IED</span><span class=\"ds-plate ds-benign\">Benign</span><span class=\"ds-plate ds-attack\">uc01</span><span class=\"ds-plate ds-warn\">Cancelled</span><span class=\"ds-plate ds-ok\">Done</span><span class=\"ds-plate ds-idle\"><span class=\"ds-dot\"></span>Running</span></div>",
+      "css": ".ds-plates { display: flex; flex-wrap: wrap; gap: 8px; } .ds-plate { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border-radius: 3px; background: #1c1c1a; color: #f4f4f0; box-shadow: inset 0 0 0 1px #000, inset 0 1px 0 0 #45453f; font-family: 'Barlow Condensed', 'Barlow', sans-serif; text-transform: uppercase; letter-spacing: 0.08em; font-size: 13px; font-weight: 600; line-height: 20px; } .ds-benign { background: #1f4e8c; box-shadow: inset 0 0 0 1px #173c6c, inset 0 1px 0 0 #3a68a6; } .ds-attack { background: #b3201f; box-shadow: inset 0 0 0 1px #8e1918, inset 0 1px 0 0 #cc4241; } .ds-warn { background: #e2b007; color: #1c1c1a; box-shadow: inset 0 0 0 1px #b48c00, inset 0 1px 0 0 #f0c938; } .ds-ok { background: #1e6b3a; box-shadow: inset 0 0 0 1px #144a28, inset 0 1px 0 0 #2f8a50; } .ds-idle { background: #55554f; box-shadow: inset 0 0 0 1px #3d3d39, inset 0 1px 0 0 #6d6d66; } .ds-dot { width: 6px; height: 6px; border-radius: 50%; background: #e2b007; animation: ds-pulse 1.4s ease-in-out infinite; } @keyframes ds-pulse { 50% { opacity: 0.35; } } @media (prefers-reduced-motion: reduce) { .ds-dot { animation: none; } }"
+    },
+    {
+      "name": "Segment Lane",
+      "kind": "custom",
+      "refersTo": "plate-benign",
+      "description": "One IED's lane on the run sheet: nameplate and total over a to-scale row of segment plates.",
+      "html": "<div class=\"ds-lane\"><div class=\"ds-lane-head\"><span class=\"ds-lp\">Protection IED</span><span class=\"ds-count\">2,000</span></div><div class=\"ds-row\"><div class=\"ds-seg ds-sb\" style=\"flex:1000 1 0\"><b>Benign</b><i>1,000</i></div><div class=\"ds-seg ds-sa\" style=\"flex:1000 1 0\"><b>uc01</b><i>1,000</i></div></div></div>",
+      "css": ".ds-lane { width: 300px; padding: 12px; background: #dde1de; } .ds-lane-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; } .ds-lp { padding: 2px 8px; border-radius: 3px; background: #1c1c1a; color: #f4f4f0; box-shadow: inset 0 0 0 1px #000, inset 0 1px 0 0 #45453f; font-family: 'Barlow Condensed', sans-serif; text-transform: uppercase; letter-spacing: 0.08em; font-size: 13px; font-weight: 600; } .ds-count { font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; font-size: 12px; color: #474d49; } .ds-row { display: flex; gap: 3px; height: 32px; } .ds-seg { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 34px; padding: 0 6px; border-radius: 3px; color: #f4f4f0; overflow: hidden; } .ds-seg b { font-family: 'Barlow Condensed', sans-serif; text-transform: uppercase; letter-spacing: 0.08em; font-size: 12px; font-weight: 600; } .ds-seg i { font-style: normal; font-family: 'JetBrains Mono', monospace; font-size: 11px; opacity: 0.85; } .ds-sb { background: #1f4e8c; box-shadow: inset 0 0 0 1px #173c6c, inset 0 1px 0 0 #3a68a6; } .ds-sa { background: #b3201f; box-shadow: inset 0 0 0 1px #8e1918, inset 0 1px 0 0 #cc4241; }"
+    },
+    {
+      "name": "Field Group",
+      "kind": "card",
+      "refersTo": "field-group",
+      "description": "A titled block of related fields: sheet grey, hairline, 3px corners, no shadow.",
+      "html": "<section class=\"ds-group\"><h2>Identity</h2><p>The names a subscriber uses to tell this stream apart.</p></section>",
+      "css": ".ds-group { border: 1px solid #b2b8b4; border-radius: 3px; background: #dde1de; padding: 20px; font-family: 'Barlow', system-ui, sans-serif; color: #1c1c1a; } .ds-group h2 { margin: 0; font-size: 15px; font-weight: 600; } .ds-group p { margin: 2px 0 0; font-size: 13px; color: #474d49; }"
+    },
+    {
+      "name": "Error Callout",
+      "kind": "custom",
+      "description": "The open-errors summary: attack-tint block with links to the owning step.",
+      "html": "<div class=\"ds-callout\" role=\"alert\"><strong>2 fields need fixing</strong><span><u>GOOSE Flow · IED02</u> · Min time must be at least 1.</span></div>",
+      "css": ".ds-callout { display: flex; flex-direction: column; gap: 6px; padding: 12px; border: 1px solid #b3201f; border-radius: 3px; background: #f7e4e3; color: #8e1918; font-family: 'Barlow', system-ui, sans-serif; font-size: 13px; } .ds-callout strong { font-family: 'Barlow Condensed', sans-serif; text-transform: uppercase; letter-spacing: 0.08em; font-weight: 600; } .ds-callout u { font-weight: 600; text-underline-offset: 2px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Panel Nameplates",
+    "overview": "The UI borrows a substation relay panel's labelling discipline. The ground is panel grey (RAL 7035 territory), the navigation rail is black laminate, and everything that names a thing in the dataset (an IED, a segment, a run state) is an engraved laminate plate: condensed, tracked capitals cut into a coloured face with a slight inset bevel. The plate's laminate colour states its role, so colour is a vocabulary, not decoration: blue is benign traffic and the primary action, red is attack and error, yellow is warning, green is finished, grey is queued or running, black is an IED.\n\nDensity is that of an engineering tool for domain experts: 15px body, 13px fields, identifiers and every figure set in a tabular monospace so seeds, MACs, APPIDs and message counts read exactly and align in columns. Surfaces are flat panels separated by grey hairlines; the only depth is the plate's inset bevel. The run sheet on the right redraws on every edit and reads out the changed value for a moment, so the researcher always sees what will be generated before generating it.\n\nThe world refuses the generic white-card SaaS wizard with a blue accent and a top stepper: no white cards floating on drop shadows, no pill buttons, no stepper bar across the top.",
+    "keyCharacteristics": [
+      "Panel grey ground, black laminate rail, engraved plates whose colour states a role.",
+      "Three faces with fixed jobs: Barlow Condensed engraves, Barlow explains, JetBrains Mono carries figures and identifiers.",
+      "Hairline borders and 1-3px radii; flat panels; the plate bevel is the only depth.",
+      "One error expression everywhere: a red hairline outline plus a red pip on the element that owns the problem.",
+      "A live run sheet whose changed values read out with a brief highlight."
+    ],
+    "rules": [
+      { "name": "The Laminate Means Something Rule", "body": "A laminate colour on a plate is a role, never a decoration: blue = benign or primary, red = attack or error, yellow = warning, green = finished, grey = queued or running, black = IED. A new surface that needs a colour for emphasis uses ink weight, not a laminate.", "section": "colors" },
+      { "name": "The White Is For Typing Rule", "body": "Pure white appears only on input faces (and as the ghost-button hover). Containers are sheet grey on panel grey.", "section": "colors" },
+      { "name": "The Engraved Means A Name Rule", "body": "Condensed tracked capitals (the `.eng` lettering) are for names and keys: titles, plates, navigation, value labels, table heads. Sentences, hints and buttons stay in Barlow sentence case.", "section": "typography" },
+      { "name": "The Figures Are Mono Rule", "body": "Any value a researcher might copy or compare (seed, APPID, MAC, goID, gocbRef, message counts) is set in JetBrains Mono with tabular figures, and counts right-align so segment rows visibly sum to the planned total.", "section": "typography" },
+      { "name": "The Bevel Is The Only Depth Rule", "body": "No drop shadows, no lifted cards, no hover elevation. Depth comes from the plate bevel; rings appear only as focus or readout states.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do name every dataset entity with a Nameplate in the tone of its role, and keep the tone-to-role mapping exact (blue benign, red attack, yellow warning, green finished, grey queued or running, black IED).",
+      "Do set identifiers, seeds and counts in JetBrains Mono with tabular figures, right-aligned in columns, so segment counts visibly add to the total.",
+      "Do mark a problem only with the red hairline outline plus the red pip on the element that owns it, and list open errors first in the run sheet.",
+      "Do keep one blue primary button per view, bottom-right in the sticky footer.",
+      "Do separate surfaces with tone and 1px hairlines, using 2px radii for controls and 3px for plates and groups.",
+      "Do wrap transient motion in prefers-reduced-motion; motion here is 120-150ms colour transitions, the 900ms readout and the 1.4s running pulse."
+    ],
+    "donts": [
+      "Don't build the generic white-card SaaS wizard: no white cards floating on drop shadows, no blue-accent-on-white palette, no stepper bar across the top.",
+      "Don't add drop shadows or hover lift; the plate's inset bevel is the only depth.",
+      "Don't use a laminate colour for emphasis or decoration; red appears only for attacks, errors and destructive actions.",
+      "Don't invent a second error style (red text banners, shaking fields, error icons on plates).",
+      "Don't set sentences, hints or button labels in engraved capitals, or identifiers in the proportional face.",
+      "Don't put white text on yellow; warning plates and callouts use ink or warn-ink."
+    ]
+  }
+}

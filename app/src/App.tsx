@@ -14,7 +14,7 @@ import RunDetailPage from './pages/Runs/RunDetailPage';
 function RequireAuth({ children }: { children: ReactNode }) {
   const ctx = useContext(AuthContext);
   if (!ctx?.authEnabled) return <>{children}</>;
-  if (ctx.loading) return <p className="p-8 text-gray-600">Loading…</p>;
+  if (ctx.loading) return <p className="p-8 text-muted">Loading…</p>;
   return ctx.user ? <>{children}</> : <Navigate to="/" replace />;
 }
 

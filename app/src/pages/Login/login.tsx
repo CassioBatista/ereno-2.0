@@ -19,26 +19,27 @@ export default function Login() {
       navigate('/ied');
     } catch (e) {
       console.error(e);
-      setError('Login failed. Please try again.');
+      setError('Sign-in failed. Close any blocked pop-up and try again.');
     }
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-[#0b01b7] to-[#45c0fe] px-4">
-      <div className="bg-white rounded-2xl shadow-lg p-8 flex flex-col items-center w-full max-w-sm">
-        <h2 className="text-3xl font-bold mb-6 text-[#45c0fe]">ERENO-UI</h2>
-        <p className="mb-8 text-gray-600 text-center">
-          Welcome to ERENO-UI! Please log in with your Google account to continue.
-        </p>
-        <button
-          onClick={handleGoogleLogin}
-          className="flex items-center gap-3 bg-[#0b01b7] hover:bg-[#45c0fe] text-white font-semibold px-6 py-3 rounded-xl transition"
-        >
-          <img src="https://www.svgrepo.com/show/475656/google-color.svg" alt="" className="w-6 h-6" />
-          Sign in with Google
-        </button>
-        {error && <p className="mt-4 text-sm text-red-600">{error}</p>}
+    <main className="grid min-h-screen place-items-center px-4">
+      <div className="w-full max-w-sm">
+        <div className="plate px-6 py-6">
+          <span className="eng block text-[34px] font-bold leading-none tracking-[0.14em]">ERENO 2.0</span>
+          <span className="eng mt-2 block text-[12px] font-medium tracking-[0.16em] text-engrave-dim">
+            IEC 61850 GOOSE · SV dataset generator
+          </span>
+        </div>
+        <div className="rounded-b-[3px] border border-t-0 border-line bg-sheet px-6 py-6">
+          <p className="text-[15px] text-ink-2">Sign in to configure datasets, follow your runs and keep presets.</p>
+          <button type="button" onClick={handleGoogleLogin} className="btn btn-primary mt-5 w-full min-h-10">
+            Sign in with Google
+          </button>
+          {error && <p role="alert" className="mt-3 text-sm font-medium text-attack-deep">{error}</p>}
+        </div>
       </div>
-    </div>
+    </main>
   );
 }

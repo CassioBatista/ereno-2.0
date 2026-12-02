@@ -1,27 +1,29 @@
-import { GlobeLock as IconGlobal } from 'lucide-react';
 import WizardLayout from '../../components/layout/WizardLayout';
-import { CheckboxField, ErrorList, TextField } from '../../components/common/Fields';
+import { CheckboxField, ErrorList, FieldGroup, TextField } from '../../components/common/Fields';
 import { useRunDraft } from '../../context/runDraftContext';
 import { errorAt, errorsFor, updateIed } from '../../run/runDraft';
 import type { GooseFlow } from '../../types/run';
 import IedTabs from '../IedConfig/IedTabs';
+import IedPlate from '../IedConfig/IedPlate';
 
 type TextKey = 'goID' | 'ethSrc' | 'ethDst' | 'ethType' | 'gooseAppid' | 'TPID';
 type FlagKey = 'ndsCom' | 'test' | 'cbstatus';
+type Field = { key: TextKey; label: string; hint?: string };
 
-const TEXT_FIELDS: { key: TextKey; label: string; hint?: string }[] = [
+const GOOSE: Field[] = [
   { key: 'goID', label: 'GoID' },
+  { key: 'gooseAppid', label: 'GOOSE APPID', hint: 'e.g. 0x00003001, unique per IED' },
+];
+const ETHERNET: Field[] = [
   { key: 'ethSrc', label: 'Source MAC', hint: "The IED's own MAC, e.g. 02:00:00:00:00:01" },
   { key: 'ethDst', label: 'Destination MAC', hint: 'GOOSE multicast, 01:0c:cd:01:xx:xx' },
   { key: 'ethType', label: 'EtherType', hint: 'GOOSE is 0x88B8' },
-  { key: 'gooseAppid', label: 'GOOSE APPID', hint: 'e.g. 0x00003001, unique per IED' },
   { key: 'TPID', label: 'TPID', hint: 'VLAN tag, 0x8100' },
 ];
-
-const FLAGS: { key: FlagKey; label: string }[] = [
-  { key: 'ndsCom', label: 'ndsCom' },
-  { key: 'test', label: 'Test' },
-  { key: 'cbstatus', label: 'Initial cbStatus' },
+const FLAGS: { key: FlagKey; label: string; hint: string }[] = [
+  { key: 'ndsCom', label: 'ndsCom', hint: 'Needs commissioning' },
+  { key: 'test', label: 'Test', hint: 'Messages flagged as test' },
+  { key: 'cbstatus', label: 'Initial cbStatus', hint: 'Breaker status at the start' },
 ];
 
 export default function GooseStep() {
@@ -31,25 +33,30 @@ export default function GooseStep() {
   const prefix = `ieds[${index}].`;
   const set = <K extends keyof GooseFlow>(key: K, value: GooseFlow[K]) =>
     update(d => updateIed(d, ied.key, i => ({ ...i, gooseFlow: { ...i.gooseFlow, [key]: value } })));
+  const field = (f: Field) => (
+    <TextField key={f.key} label={f.label} hint={f.hint} mono value={ied.gooseFlow[f.key]}
+      error={errorAt(errors, `${prefix}gooseFlow.${f.key}`)} onChange={v => set(f.key, v)} />
+  );
 
   return (
-    <WizardLayout step="goose" icon={<IconGlobal className="w-5 h-5" />} title="GOOSE Flow Configuration"
+    <WizardLayout step="goose" title="GOOSE Flow"
       subtitle="Ethernet and GOOSE header fields of each IED's published flow.">
       <IedTabs />
+      <IedPlate ied={ied} index={index} count={draft.ieds.length} hasErrors={errorsFor(errors, `ieds[${index}]`).length > 0} />
       <ErrorList errors={errorsFor(errors, `${prefix}gooseFlow`)} />
-      <div className="border border-blue-500 rounded-md p-4 sm:p-6 flex flex-col gap-4">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {TEXT_FIELDS.map(f => (
-            <TextField key={f.key} label={f.label} hint={f.hint} value={ied.gooseFlow[f.key]}
-              error={errorAt(errors, `${prefix}gooseFlow.${f.key}`)} onChange={v => set(f.key, v)} />
-          ))}
-        </div>
-        <div className="flex flex-wrap gap-6">
+      <FieldGroup title="GOOSE control block">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">{GOOSE.map(field)}</div>
+      </FieldGroup>
+      <FieldGroup title="Ethernet frame">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-4">{ETHERNET.map(field)}</div>
+      </FieldGroup>
+      <FieldGroup title="Flags">
+        <div className="flex flex-wrap gap-x-10 gap-y-3">
           {FLAGS.map(f => (
-            <CheckboxField key={f.key} label={f.label} checked={ied.gooseFlow[f.key]} onChange={v => set(f.key, v)} />
+            <CheckboxField key={f.key} label={f.label} hint={f.hint} checked={ied.gooseFlow[f.key]} onChange={v => set(f.key, v)} />
           ))}
         </div>
-      </div>
+      </FieldGroup>
     </WizardLayout>
   );
 }
