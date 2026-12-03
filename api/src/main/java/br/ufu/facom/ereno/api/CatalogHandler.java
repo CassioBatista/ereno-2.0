@@ -56,11 +56,45 @@ final class CatalogHandler implements HttpHandler {
             body.put("svStrategies", List.of("DECIMATED", "UPSTREAM_FAITHFUL"));
             body.put("formats", List.of("csv", "arff"));
             body.put("defaults", defaults());
+            body.put("reactionRoles", reactionRoles());
+            body.put("substationParams", params(ReactionModel.SUBSTATION));
             Config.Http.sendJson(ex, 200, GSON.toJson(body));
         } catch (IOException | RuntimeException e) {
             LOG.log(Level.WARNING, "Catalog handler error", e);
             Config.Http.sendError(ex, 500, "Internal error: " + e.getClass().getSimpleName());
         }
+    }
+
+    /** Papéis do cronograma compartilhado, com os parâmetros e as fontes (ReactionModel). */
+    private static List<Map<String, Object>> reactionRoles() {
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (ReactionModel.Role r : ReactionModel.ROLES) {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("id", r.id);
+            m.put("label", r.label);
+            m.put("signal", r.signal);
+            m.put("description", r.description);
+            m.put("params", params(r.params));
+            out.add(m);
+        }
+        return out;
+    }
+
+    private static List<Map<String, Object>> params(List<ReactionModel.Param> defs) {
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (ReactionModel.Param p : defs) {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("key", p.key);
+            m.put("label", p.label);
+            m.put("unit", p.unit);
+            m.put("lower", p.lower);
+            m.put("upper", p.upper);
+            m.put("defaults", p.defaults);
+            m.put("range", p.range);
+            m.put("source", p.source);
+            out.add(m);
+        }
+        return out;
     }
 
     private List<Map<String, Object>> attacks() throws IOException {

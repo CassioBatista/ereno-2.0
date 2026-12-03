@@ -37,6 +37,16 @@ public class CreateBenignAction {
         // Deterministic seed for the benign generation, as in
         // CreateAttackDatasetAction. Absent => the RNG stays clock-seeded.
         public Long randomSeed;
+        // Cronograma de eventos compartilhado (opt-in). Ausente => sorteio
+        // legado de faltas no GOOSE e SV encadeado como antes (mesmos bytes).
+        public EventScheduleConfig eventSchedule;
+
+        public static class EventScheduleConfig {
+            /** Segundos cujo SV carrega a falta (em k + 0,5 s). */
+            public int[] faultSeconds = new int[0];
+            /** Instantes (s, crescentes) em que este IED publica um novo estado. */
+            public double[] statusChanges = new double[0];
+        }
 
         public static class OutputConfig {
             public String directory = "target/benign_data";
@@ -151,22 +161,27 @@ public class CreateBenignAction {
         // Build the substation network and devices.
         SubstationNetwork network = new SubstationNetwork();
 
-        MergingUnit mu = new MergingUnit(electricalFiles);
-        LOGGER.info(() -> "Generating SV stream from " + electricalFiles.length + " electrical-source files...");
-        mu.runWithStride(totalSv, svStride);
-        for (Sv sv : mu.getMessages()) {
-            network.processBusMessages.add(sv);
-        }
-        LOGGER.info(() -> "Generated " + network.processBusMessages.size() + " SV messages on the process bus.");
+        LegitimateProtectionIED ied;
+        if (config.eventSchedule != null) {
+            ied = generateScheduled(config, network, electricalFiles, svStride);
+        } else {
+            MergingUnit mu = new MergingUnit(electricalFiles);
+            LOGGER.info(() -> "Generating SV stream from " + electricalFiles.length + " electrical-source files...");
+            mu.runWithStride(totalSv, svStride);
+            for (Sv sv : mu.getMessages()) {
+                network.processBusMessages.add(sv);
+            }
+            LOGGER.info(() -> "Generated " + network.processBusMessages.size() + " SV messages on the process bus.");
 
-        LegitimateProtectionIED ied = new LegitimateProtectionIED();
-        ied.setSubstationNetwork(network);
-        LOGGER.info(() -> "Generating " + config.generation.numberOfMessages + " benign GOOSE messages...");
-        ied.run(config.generation.numberOfMessages);
-        for (Goose goose : ied.copyMessages()) {
-            network.stationBusMessages.add(goose);
+            ied = new LegitimateProtectionIED();
+            ied.setSubstationNetwork(network);
+            LOGGER.info(() -> "Generating " + config.generation.numberOfMessages + " benign GOOSE messages...");
+            ied.run(config.generation.numberOfMessages);
+            for (Goose goose : ied.copyMessages()) {
+                network.stationBusMessages.add(goose);
+            }
+            LOGGER.info(() -> "Generated " + network.stationBusMessages.size() + " GOOSE messages on the station bus.");
         }
-        LOGGER.info(() -> "Generated " + network.stationBusMessages.size() + " GOOSE messages on the station bus.");
 
         // Save in requested formats. processDataset() drains the priority
         // queue, so build a fresh copy for every format.
@@ -192,6 +207,44 @@ public class CreateBenignAction {
 
             LOGGER.info("=== Create Benign Data Action Completed Successfully ===");
         }
+    }
+
+    /**
+     * Modo cronograma: o GOOSE segue {@code eventSchedule.statusChanges} e o
+     * SV cobre toda a duração do GOOSE, um segundo de simulação por segundo,
+     * com falta só em {@code eventSchedule.faultSeconds}. O GOOSE sai antes
+     * porque é ele que define quantos segundos de SV são necessários; o SV
+     * não usa o RNG, então a ordem não muda nada.
+     */
+    private static LegitimateProtectionIED generateScheduled(Config config, SubstationNetwork network,
+                                                             String[] electricalFiles, int svStride) {
+        Config.EventScheduleConfig schedule = config.eventSchedule;
+        double[] changes = schedule.statusChanges == null ? new double[0] : schedule.statusChanges.clone();
+        java.util.Arrays.sort(changes);
+        int[] faultSeconds = schedule.faultSeconds == null ? new int[0] : schedule.faultSeconds;
+
+        LegitimateProtectionIED ied = new LegitimateProtectionIED();
+        ied.setSubstationNetwork(network);
+        ied.setScheduledStatusChanges(changes);
+        LOGGER.info(() -> "Generating " + config.generation.numberOfMessages + " benign GOOSE messages from a schedule of "
+                + changes.length + " status changes...");
+        ied.run(config.generation.numberOfMessages);
+        double last = 0;
+        for (Goose goose : ied.copyMessages()) {
+            network.stationBusMessages.add(goose);
+            last = Math.max(last, goose.getTimestamp());
+        }
+
+        int seconds = (int) Math.ceil(last) + 2;
+        MergingUnit mu = new MergingUnit(electricalFiles);
+        mu.runScheduled(seconds, svStride, faultSeconds);
+        for (Sv sv : mu.getMessages()) {
+            network.processBusMessages.add(sv);
+        }
+        LOGGER.info(() -> "Generated " + network.stationBusMessages.size() + " GOOSE and "
+                + network.processBusMessages.size() + " SV messages (" + seconds + " s, "
+                + faultSeconds.length + " fault seconds).");
+        return ied;
     }
 
     /**

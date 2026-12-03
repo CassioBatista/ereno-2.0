@@ -37,6 +37,13 @@ public class MergingUnit extends IED {
         creator.generate(this, numberOfSVMessages);
     }
 
+    /** Modo cronograma: ver {@link SVCreator#generateScheduled}. */
+    public void runScheduled(int seconds, int stride, int[] faultSeconds) {
+        SVCreator creator = new SVCreator(payloadFiles, stride);
+        messageCreator = creator;
+        creator.generateScheduled(this, seconds, faultSeconds);
+    }
+
     @Override
     public void addMessage(EthernetFrame message) {
         this.messages.add((Sv) message);

@@ -51,6 +51,72 @@ public class GooseCreator implements MessageCreator {
         }
     }
 
+    /**
+     * Modo cronograma (opt-in): as mudanças de estado vêm de fora, em vez do
+     * sorteio de 5% por mensagem de {@link #generate}. É o que permite vários
+     * IEDs (cada um na sua JVM) mudarem de estado na mesma falta.
+     *
+     * {@code statusChanges} são os instantes absolutos, em segundos e em ordem
+     * crescente, em que este IED publica o novo estado (já com o tempo de
+     * processamento do IED). Entre mudanças sai o heartbeat de maxTime mais o
+     * jitter de rede de sempre. Cada mudança alterna o cbStatus, incrementa o
+     * stNum e dispara a rajada de {@code exponentialBackoff}; a rajada para na
+     * próxima mudança, e o heartbeat recomeça a partir da última mensagem dela,
+     * como no modo legado. Mudanças anteriores à última mensagem são ignoradas.
+     */
+    public void generateScheduled(IED ied, int normalMessages, double[] statusChanges) {
+        this.protectionIED = (ProtectionIED) ied;
+        generateSeedGoose();
+
+        int next = 0;
+        while (protectionIED.getMessages().size() < normalMessages) {
+            double heartbeat = previousGoose.getTimestamp() + protectionIED.getMaxTime() / 1000 + getNetworkDelay();
+            boolean started = !protectionIED.getMessages().isEmpty(); // a primeira mensagem é sempre normal
+            if (started && next < statusChanges.length && statusChanges[next] < heartbeat) {
+                double at = statusChanges[next++];
+                if (at <= previousGoose.getTimestamp()) continue;
+                double until = next < statusChanges.length ? statusChanges[next] : Double.POSITIVE_INFINITY;
+                publishStateChange(at, until, normalMessages);
+            } else {
+                Goose periodicGoose = new Goose(
+                        previousGoose.getCbStatus(),
+                        previousGoose.getStNum(),
+                        previousGoose.getSqNum() + 1,
+                        heartbeat,
+                        previousGoose.getT(),
+                        this.label);
+                protectionIED.addMessage(periodicGoose);
+                previousGoose = periodicGoose.copy();
+            }
+        }
+    }
+
+    private void publishStateChange(double at, double until, int limit) {
+        protectionIED.setInitialCbStatus(!protectionIED.isInitialCbStatus());
+        protectionIED.setInitialStNum(protectionIED.getInitialStNum() + 1);
+
+        double[] burstingIntervals = protectionIED.exponentialBackoff(
+                (long) protectionIED.getMinTime(),
+                protectionIED.getMaxTime(),
+                protectionIED.getInitialBackoffInterval());
+
+        int sqNum = 1;
+        double timestamp = at;
+        for (double interval : burstingIntervals) {
+            if (timestamp >= until || protectionIED.getMessages().size() >= limit) break;
+            Goose gm = new Goose(
+                    protectionIED.toInt(protectionIED.isInitialCbStatus()),
+                    protectionIED.getInitialStNum(),
+                    sqNum++,
+                    timestamp,
+                    at,
+                    label);
+            protectionIED.addMessage(gm);
+            previousGoose = gm;
+            timestamp = timestamp + interval;
+        }
+    }
+
     private void generateFaultAndRecovery() {
         double lastPeriodicMessage = protectionIED.getMessages().get(protectionIED.getNumberOfMessages() - 1).getTimestamp();
         reportEventAt(((int) lastPeriodicMessage) + 0.5); // fault at middle of the second

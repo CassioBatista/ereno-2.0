@@ -83,7 +83,53 @@ public final class RunSpecValidator {
         validateStructure(spec.datasetStructure, errors);
         validateAttacks(spec.attacks, errors);
         validateTargets(spec, errors);
+        validateReactions(spec, errors);
         return errors;
+    }
+
+    /** Papéis e parâmetros do cronograma compartilhado; só valem com eventSchedule = shared. */
+    private static void validateReactions(RunSpec spec, List<FieldError> errors) {
+        if (spec.benign == null || !EventSchedulePlanner.isShared(spec)) return;
+        params(errors, "benign.substation", ReactionModel.SUBSTATION, spec.benign.substation);
+        List<RunSpec.Ied> ieds = spec.effectiveIeds();
+        for (int i = 0; i < ieds.size(); i++) {
+            RunSpec.Ied ied = ieds.get(i);
+            if (ied == null || ied.reaction == null) continue;
+            String p = spec.iedPath(i) + "reaction.";
+            ReactionModel.Role role = ied.reaction.role == null ? null : ReactionModel.role(ied.reaction.role);
+            if (role == null) {
+                errors.add(new FieldError(p + "role", "Unknown role"));
+                continue;
+            }
+            params(errors, p + "params", role.params, ied.reaction.params);
+        }
+    }
+
+    private static void params(List<FieldError> errors, String path, List<ReactionModel.Param> defs,
+                               Map<String, double[]> given) {
+        if (given == null) return;
+        for (Map.Entry<String, double[]> e : given.entrySet()) {
+            String field = path + "." + e.getKey();
+            ReactionModel.Param def = null;
+            for (ReactionModel.Param d : defs) if (d.key.equals(e.getKey())) def = d;
+            double[] v = e.getValue();
+            if (def == null) {
+                errors.add(new FieldError(field, "Unknown parameter"));
+            } else if (v == null || v.length < 1 || v.length > 2 || (!def.range && v.length != 1 && v[0] != v[1])) {
+                errors.add(new FieldError(field, def.range ? "Must be [min, max] or [value]" : "Must be [value]"));
+            } else {
+                double lo = v[0];
+                double hi = v.length == 2 ? v[1] : v[0];
+                if (Double.isNaN(lo) || Double.isNaN(hi) || lo < def.lower || hi > def.upper || lo > hi) {
+                    errors.add(new FieldError(field, "Must stay within " + fmt(def.lower) + "-" + fmt(def.upper)
+                            + " " + def.unit + ", with min <= max"));
+                }
+            }
+        }
+    }
+
+    private static String fmt(double d) {
+        return d == Math.rint(d) ? String.valueOf((long) d) : String.valueOf(d);
     }
 
     private static void validateIeds(RunSpec spec, List<FieldError> errors) {
@@ -222,6 +268,9 @@ public final class RunSpecValidator {
         }
         if ("DECIMATED".equals(b.svStrategy)) {
             intRange(errors, "benign.svSamplesPerGoose", b.svSamplesPerGoose, 80, 4763);
+        }
+        if (b.eventSchedule != null && !EventSchedulePlanner.MODES.contains(b.eventSchedule)) {
+            errors.add(new FieldError("benign.eventSchedule", "Must be independent or shared"));
         }
         if (b.electricalSources == null || !RESOLUTION.matcher(b.electricalSources).matches()) {
             errors.add(new FieldError("benign.electricalSources", "Must be a folder name like res10"));

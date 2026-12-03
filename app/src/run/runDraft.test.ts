@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   addIed, buildRunSpec, draftFromCatalog, draftFromSpec, errorsFor, humanize, isMetaKey, isRange, newAttack,
-  normalizeDraft, optionsFor, removeIed, stepForField,
+  normalizeDraft, optionsFor, removeIed, stepForField, updateIed,
 } from './runDraft';
 import type { Catalog, RunSpec } from '../types/run';
 
@@ -143,6 +143,18 @@ describe('several IEDs', () => {
     expect(buildRunSpec(draftFromSpec(spec, catalog))).toEqual(spec);
   });
 
+  it('sends each IED reaction and the substation timings of a shared schedule, and loads them back', () => {
+    let d = addIed(draftFromCatalog(catalog));
+    expect(d.ieds.map(i => i.reaction.role)).toEqual(['legacy', 'legacy']);
+    d = updateIed(d, d.ieds[1].key, i => ({ ...i, reaction: { role: 'bcu', params: { debounceMs: [3, 6] } } }));
+    d = { ...d, benign: { ...d.benign, eventSchedule: 'shared', substation: { deadTimeMs: [450, 550] } } };
+    const spec = buildRunSpec(d);
+    expect(spec.benign.eventSchedule).toBe('shared');
+    expect(spec.benign.substation).toEqual({ deadTimeMs: [450, 550] });
+    expect(spec.ieds?.[1].reaction).toEqual({ role: 'bcu', params: { debounceMs: [3, 6] } });
+    expect(buildRunSpec(draftFromSpec(spec, catalog))).toEqual(spec);
+  });
+
   it('loads specs from runs made before multi-IED support', () => {
     const old = {
       name: 'old', randomSeed: 3, output: { format: 'csv' },
@@ -172,6 +184,9 @@ describe('several IEDs', () => {
     expect(d.ieds[0].gooseFlow.goID).toBe('SavedGo');
     expect(d.benign.numberOfMessages).toBe(500);
     expect(d.benign.svStrategy).toBe('DECIMATED');
+    // Drafts saved before the shared fault schedule existed keep the legacy behaviour.
+    expect(d.benign.eventSchedule).toBe('independent');
+    expect(d.ieds[0].reaction).toEqual({ role: 'legacy', params: {} });
     expect(d.attacks[0].targets).toEqual([]);
     expect(d.format).toBe('arff');
   });
@@ -186,6 +201,7 @@ describe('error routing', () => {
     expect(stepForField('setupIED.minTime')).toBe('ied');
     expect(stepForField('gooseFlow.ethSrc')).toBe('goose');
     expect(stepForField('benign.electricalSources')).toBe('benign');
+    expect(stepForField('ieds[1].reaction.params.debounceMs')).toBe('benign');
     expect(stepForField('attacks[1].config.delayMs.max')).toBe('attacks');
     expect(stepForField('randomSeed')).toBe('generate');
     expect(stepForField('datasetStructure.messagesPerSegment')).toBe('generate');

@@ -45,11 +45,24 @@ public class LegitimateProtectionIED extends ProtectionIED {
         this.initialSqNum = randomBetween(0, max);
     }
 
+    // Modo cronograma (opt-in): instantes em que este IED publica um novo
+    // estado. null = sorteio legado de 5% por mensagem.
+    private double[] scheduledStatusChanges;
+
+    public void setScheduledStatusChanges(double[] statusChanges) {
+        this.scheduledStatusChanges = statusChanges;
+    }
+
     @Override
     public void run(int normalMessages) {
         // Here we set the GooseCreator for creating GOOSE messages for ProtectionIED
-        messageCreator = new GooseCreator(getLabel());
-        messageCreator.generate(this, normalMessages);
+        GooseCreator creator = new GooseCreator(getLabel());
+        messageCreator = creator;
+        if (scheduledStatusChanges != null) {
+            creator.generateScheduled(this, normalMessages, scheduledStatusChanges);
+        } else {
+            creator.generate(this, normalMessages);
+        }
     }
 
     @Override

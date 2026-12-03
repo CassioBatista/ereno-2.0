@@ -37,7 +37,13 @@ export interface Benign {
   svStrategy: SvStrategy;
   svSamplesPerGoose: number;
   electricalSources: string;
+  /** independent: each IED draws its own faults (legacy). shared: one substation fault schedule for every IED and the SV. */
+  eventSchedule: EventSchedule;
+  /** Shared-schedule substation parameters as [min, max]; only overrides of the catalog defaults. */
+  substation: Record<string, number[]>;
 }
+
+export type EventSchedule = 'independent' | 'shared';
 
 export interface DatasetStructure {
   messagesPerSegment: number;
@@ -52,6 +58,36 @@ export interface DraftIed {
   key: string;
   setupIED: SetupIED;
   gooseFlow: GooseFlow;
+  reaction: Reaction;
+}
+
+/** How an IED reacts to the faults of a shared schedule (ReactionModel in the backend). */
+export interface Reaction {
+  role: string;
+  /** [min, max] overrides of the role's catalog defaults. */
+  params: Record<string, number[]>;
+}
+
+/** A role or substation parameter, drawn uniformly from [min, max]. */
+export interface ReactionParam {
+  key: string;
+  label: string;
+  unit: string;
+  lower: number;
+  upper: number;
+  defaults: number[];
+  /** false: a single value (min = max). */
+  range: boolean;
+  source: string;
+}
+
+export interface ReactionRole {
+  id: string;
+  label: string;
+  /** What this IED's one boolean (cbStatus) stands for. */
+  signal: string;
+  description: string;
+  params: ReactionParam[];
 }
 
 /** One attack in the wizard: which catalog template it came from, its edited config and the IEDs it runs on. */
@@ -81,7 +117,7 @@ export interface RunSpec {
   output: { format: OutputFormat };
   benign: Benign;
   /** The publishers. Runs made before multi-IED support use setupIED/gooseFlow instead. */
-  ieds?: { setupIED: SetupIED; gooseFlow: GooseFlow }[];
+  ieds?: { setupIED: SetupIED; gooseFlow: GooseFlow; reaction?: Reaction }[];
   setupIED?: SetupIED;
   gooseFlow?: GooseFlow;
   datasetStructure: DatasetStructure;
@@ -102,6 +138,9 @@ export interface Catalog {
   electricalSources: string[];
   svStrategies: SvStrategy[];
   formats: OutputFormat[];
+  /** Absent on backends older than the shared fault schedule. */
+  reactionRoles?: ReactionRole[];
+  substationParams?: ReactionParam[];
   defaults: {
     generation?: Partial<Benign> & JsonObject;
     gooseFlow?: Partial<GooseFlow> & JsonObject;

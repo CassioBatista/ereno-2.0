@@ -2,7 +2,8 @@ import WizardLayout from '../../components/layout/WizardLayout';
 import { ErrorList, FieldGroup, NumberField, SelectField } from '../../components/common/Fields';
 import { useRunDraft } from '../../context/runDraftContext';
 import { errorAt, errorsFor } from '../../run/runDraft';
-import type { Benign, SvStrategy } from '../../types/run';
+import ReactionSettings from './ReactionSettings';
+import type { Benign, EventSchedule, SvStrategy } from '../../types/run';
 
 export default function BenignStep() {
   const { draft, update, errors, catalog } = useRunDraft();
@@ -24,8 +25,19 @@ export default function BenignStep() {
           <NumberField label="Fault probability (%)" step={1} min={0} max={100} value={b.faultProbability}
             hint="Chance of an electrical fault (status change)"
             error={errorAt(errors, 'benign.faultProbability')} onChange={v => set('faultProbability', v)} />
+          <SelectField<EventSchedule> label="Fault schedule" value={b.eventSchedule}
+            error={errorAt(errors, 'benign.eventSchedule')}
+            hint={b.eventSchedule === 'shared'
+              ? 'One substation schedule: every IED changes state on the same faults, and the SV shows a fault only then'
+              : 'Each IED draws its own faults; the SV repeats a fault every second (legacy output)'}
+            options={[
+              { value: 'independent', label: 'Independent per IED (legacy)' },
+              { value: 'shared', label: 'Shared by the substation' },
+            ]}
+            onChange={v => set('eventSchedule', v)} />
         </div>
       </FieldGroup>
+      {b.eventSchedule === 'shared' && <ReactionSettings errors={errors} />}
       <FieldGroup title="Sampled Values" description="The electrical simulation the GOOSE events follow.">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-3">
           <SelectField<string> label="Electrical sources" value={b.electricalSources}

@@ -1,7 +1,9 @@
 package br.ufu.facom.ereno.api;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import com.google.gson.JsonObject;
 
@@ -34,6 +36,8 @@ public class RunSpec {
     public static class Ied {
         public SetupIED setupIED = new SetupIED();
         public GooseFlow gooseFlow = new GooseFlow();
+        /** How this IED reacts to the faults of a shared schedule; ignored when it is independent. */
+        public Reaction reaction = new Reaction();
 
         public Ied() {
         }
@@ -42,6 +46,13 @@ public class RunSpec {
             this.setupIED = setupIED;
             this.gooseFlow = gooseFlow;
         }
+    }
+
+    public static class Reaction {
+        /** One of ReactionModel.ROLES; "legacy" reacts like the original IED. */
+        public String role = "legacy";
+        /** Role parameters as [min, max] (or [value]); absent keys take the role defaults. */
+        public Map<String, double[]> params = new LinkedHashMap<>();
     }
 
     /** The IEDs this spec describes, whichever shape it uses. */
@@ -70,6 +81,16 @@ public class RunSpec {
         public Integer svSamplesPerGoose = 80;
         /** Folder name under electrical-sources/, e.g. "res10". */
         public String electricalSources = "res10";
+        /**
+         * "independent" (default): each IED draws its own faults, as before,
+         * and the SV is the legacy stream. "shared": one fault schedule for
+         * the whole substation, drawn from the run seed, drives every IED's
+         * status changes and the SV, which then carries a fault only in the
+         * scheduled seconds (see {@link EventSchedulePlanner}).
+         */
+        public String eventSchedule = "independent";
+        /** Substation parameters of the shared schedule, as [min, max]; absent keys take the defaults. */
+        public Map<String, double[]> substation = new LinkedHashMap<>();
     }
 
     public static class SetupIED {

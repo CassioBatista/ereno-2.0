@@ -1,6 +1,6 @@
 import type {
-  Catalog, CatalogAttack, DraftAttack, DraftIed, FieldError, GooseFlow, JsonObject, JsonValue, RunDraft, RunSpec,
-  RunState, SetupIED,
+  Catalog, CatalogAttack, DraftAttack, DraftIed, FieldError, GooseFlow, JsonObject, JsonValue, Reaction, RunDraft,
+  RunSpec, RunState, SetupIED,
 } from '../types/run';
 
 // Pure helpers for the wizard: build a draft from the backend catalog, turn it
@@ -15,6 +15,13 @@ const FALLBACK_GOOSE: GooseFlow = {
   goID: 'IntLockA', ethSrc: '01:0c:cd:01:2f:80', ethDst: '01:0c:cd:01:2f:81', ethType: '0x88B8',
   gooseAppid: '0x00003001', TPID: '0x8100', ndsCom: false, test: false, cbstatus: false,
 };
+
+/** Reacts like the original IED; the backend default too. */
+export const LEGACY_REACTION: Reaction = { role: 'legacy', params: {} };
+
+function reactionOf(r: Partial<Reaction> | undefined): Reaction {
+  return { role: r?.role || LEGACY_REACTION.role, params: { ...(r?.params ?? {}) } };
+}
 
 /** Same limit as the backend (RunSpecValidator.MAX_IEDS). */
 export const MAX_IEDS = 16;
@@ -31,7 +38,7 @@ const FALLBACK: Omit<RunDraft, 'ieds'> = {
   format: 'csv',
   benign: {
     numberOfMessages: 10000, faultProbability: 5, svStrategy: 'DECIMATED', svSamplesPerGoose: 80,
-    electricalSources: 'res10',
+    electricalSources: 'res10', eventSchedule: 'independent', substation: {},
   },
   datasetStructure: {
     messagesPerSegment: 1000, benignMessagesPerSegment: 0, includeBenignSegment: true,
@@ -59,8 +66,11 @@ export function draftFromCatalog(catalog: Catalog | null): RunDraft {
   const d = catalog?.defaults ?? {};
   const draft: RunDraft = {
     ...FALLBACK,
-    ieds: [{ key: newKey('ied'), setupIED: pick(FALLBACK_SETUP, d.setupIED), gooseFlow: pick(FALLBACK_GOOSE, d.gooseFlow) }],
-    benign: pick(FALLBACK.benign, d.generation),
+    ieds: [{
+      key: newKey('ied'), setupIED: pick(FALLBACK_SETUP, d.setupIED), gooseFlow: pick(FALLBACK_GOOSE, d.gooseFlow),
+      reaction: reactionOf(undefined),
+    }],
+    benign: { ...pick(FALLBACK.benign, d.generation), substation: {} },
     datasetStructure: pick(FALLBACK.datasetStructure, d.datasetStructure),
     attacks: [],
   };
@@ -97,7 +107,7 @@ const hex2 = (n: number) => n.toString(16).padStart(2, '0');
  * source MAC, multicast destination MAC (01-0C-CD-01-xx-xx) and APPID, as a
  * subscriber needs to tell GOOSE streams apart. Timing and flags come from `base`.
  */
-export function iedIdentity(n: number, base: DraftIed): Omit<DraftIed, 'key'> {
+export function iedIdentity(n: number, base: DraftIed): Omit<DraftIed, 'key' | 'reaction'> {
   const name = `IED${String(n).padStart(2, '0')}`;
   return {
     setupIED: {
@@ -118,7 +128,7 @@ export function iedIdentity(n: number, base: DraftIed): Omit<DraftIed, 'key'> {
   };
 }
 
-function identityKeys(ied: Omit<DraftIed, 'key'>): string[] {
+function identityKeys(ied: Pick<DraftIed, 'setupIED' | 'gooseFlow'>): string[] {
   const appid = Number.parseInt(ied.gooseFlow.gooseAppid.replace(/^0x/i, ''), 16);
   return [
     `name:${ied.setupIED.iedName.trim().toLowerCase()}`,
@@ -144,7 +154,7 @@ export function addIed(draft: RunDraft): RunDraft {
     n += 1;
     identity = iedIdentity(n, base);
   }
-  const ied: DraftIed = { key: newKey('ied'), ...identity };
+  const ied: DraftIed = { key: newKey('ied'), ...identity, reaction: reactionOf(undefined) };
   const first = draft.ieds[0];
   const attacks = draft.ieds.length === 1
     ? draft.attacks.map(a => (a.targets.length ? a : { ...a, targets: [first.key] }))
@@ -179,11 +189,13 @@ export function normalizeDraft(raw: unknown): RunDraft {
       key: i.key || newKey('ied'),
       setupIED: { ...FALLBACK_SETUP, ...i.setupIED },
       gooseFlow: { ...FALLBACK_GOOSE, ...i.gooseFlow },
+      reaction: reactionOf(i.reaction),
     }))
     : [{
       key: newKey('ied'),
       setupIED: { ...FALLBACK_SETUP, ...d.setupIED },
       gooseFlow: { ...FALLBACK_GOOSE, ...d.gooseFlow },
+      reaction: reactionOf(undefined),
     }];
   const keys = new Set(ieds.map(i => i.key));
   const { setupIED: _setup, gooseFlow: _goose, ...rest } = d;
@@ -192,7 +204,7 @@ export function normalizeDraft(raw: unknown): RunDraft {
   return {
     ...base,
     ...rest,
-    benign: { ...base.benign, ...d.benign },
+    benign: { ...base.benign, ...d.benign, substation: { ...(d.benign?.substation ?? {}) } },
     datasetStructure: { ...base.datasetStructure, ...d.datasetStructure },
     ieds,
     attacks: (d.attacks ?? []).map(a => ({
@@ -237,8 +249,11 @@ export function buildRunSpec(draft: RunDraft): RunSpec {
     name: draft.name.trim(),
     randomSeed: Math.trunc(Number(draft.randomSeed)),
     output: { format: draft.format },
-    benign: { ...draft.benign },
-    ieds: draft.ieds.map(i => ({ setupIED: { ...i.setupIED }, gooseFlow: { ...i.gooseFlow } })),
+    benign: { ...draft.benign, substation: { ...draft.benign.substation } },
+    ieds: draft.ieds.map(i => ({
+      setupIED: { ...i.setupIED }, gooseFlow: { ...i.gooseFlow },
+      reaction: { role: i.reaction.role, params: { ...i.reaction.params } },
+    })),
     datasetStructure: { ...draft.datasetStructure },
     attacks: draft.attacks.map(a => ({
       config: stripDocs(a.config),
@@ -261,6 +276,7 @@ export function draftFromSpec(spec: RunSpec, catalog: Catalog | null): RunDraft 
     key: newKey('ied'),
     setupIED: { ...baseIed.setupIED, ...i.setupIED },
     gooseFlow: { ...baseIed.gooseFlow, ...i.gooseFlow },
+    reaction: reactionOf('reaction' in i ? i.reaction : undefined),
   }));
   const keyOf = new Map(ieds.map(i => [i.setupIED.iedName.trim(), i.key]));
   return {
@@ -268,7 +284,7 @@ export function draftFromSpec(spec: RunSpec, catalog: Catalog | null): RunDraft 
     randomSeed: spec.randomSeed ?? base.randomSeed,
     format: spec.output?.format ?? base.format,
     ieds,
-    benign: { ...base.benign, ...spec.benign },
+    benign: { ...base.benign, ...spec.benign, substation: { ...(spec.benign?.substation ?? {}) } },
     datasetStructure: { ...base.datasetStructure, ...spec.datasetStructure },
     attacks: (spec.attacks ?? []).map(a => {
       const type = String(a.config.attackType ?? '');
@@ -283,6 +299,7 @@ export type StepId = 'ied' | 'goose' | 'benign' | 'attacks' | 'generate';
 
 /** Which wizard step owns a field path returned by the backend validator. */
 export function stepForField(field: string): StepId {
+  if (/^ieds\[\d+\]\.reaction/.test(field)) return 'benign';
   if (field.startsWith('ieds')) return /^ieds\[\d+\]\.gooseFlow/.test(field) ? 'goose' : 'ied';
   if (field.startsWith('setupIED')) return 'ied';
   if (field.startsWith('gooseFlow')) return 'goose';

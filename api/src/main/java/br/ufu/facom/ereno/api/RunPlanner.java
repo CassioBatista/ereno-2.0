@@ -53,11 +53,51 @@ public final class RunPlanner {
 
     public List<Step> plan(RunSpec spec, Path runDir) throws IOException {
         List<RunSpec.Ied> ieds = spec.effectiveIeds();
-        if (ieds.size() == 1) return planOneIed(spec, ieds.get(0), runDir);
-        return planSeveralIeds(spec, ieds, runDir);
+        EventSchedulePlanner.Schedule schedule = null;
+        if (EventSchedulePlanner.isShared(spec)) {
+            schedule = EventSchedulePlanner.plan(spec, ieds, electricalSourcesRoot.resolve(spec.benign.electricalSources));
+            write(runDir.resolve("schedule.json"), scheduleJson(spec, ieds, schedule));
+        }
+        if (ieds.size() == 1) return planOneIed(spec, ieds.get(0), schedule, runDir);
+        return planSeveralIeds(spec, ieds, schedule, runDir);
     }
 
-    private List<Step> planOneIed(RunSpec spec, RunSpec.Ied ied, Path runDir) throws IOException {
+    /** O cronograma do IED i no formato de CreateBenignAction.Config.eventSchedule; null no modo legado. */
+    private static JsonObject eventSchedule(EventSchedulePlanner.Schedule schedule, int i) {
+        if (schedule == null) return null;
+        JsonObject out = new JsonObject();
+        out.add("faultSeconds", GSON.toJsonTree(schedule.faultSeconds));
+        out.add("statusChanges", GSON.toJsonTree(schedule.statusChanges.get(i)));
+        return out;
+    }
+
+    private static JsonObject scheduleJson(RunSpec spec, List<RunSpec.Ied> ieds, EventSchedulePlanner.Schedule schedule) {
+        JsonObject root = new JsonObject();
+        root.addProperty("mode", EventSchedulePlanner.SHARED);
+        root.addProperty("baseSeed", spec.randomSeed);
+        root.addProperty("faultProbability", spec.benign.faultProbability);
+        root.addProperty("horizonSeconds", schedule.horizonSeconds);
+        root.addProperty("faultInstant", "k + " + EventSchedulePlanner.FAULT_OFFSET_S + " s");
+        root.addProperty("anchor", "breaker interruption at the fault clearing measured in the SV "
+                + "(nominal times on breaker failure); see .claude/docs/iec61850-ied-reaction.md");
+        root.add("substation", GSON.toJsonTree(schedule.substation));
+        root.add("faultSeconds", GSON.toJsonTree(schedule.faultSeconds));
+        root.add("breakerFailureSeconds", GSON.toJsonTree(schedule.breakerFailureSeconds));
+        root.add("unclearedSources", GSON.toJsonTree(schedule.uncleared));
+        JsonArray arr = new JsonArray();
+        for (int i = 0; i < ieds.size(); i++) {
+            JsonObject e = new JsonObject();
+            e.addProperty("iedId", ieds.get(i).setupIED.iedName.trim());
+            e.addProperty("role", schedule.roles.get(i));
+            e.add("statusChanges", GSON.toJsonTree(schedule.statusChanges.get(i)));
+            arr.add(e);
+        }
+        root.add("ieds", arr);
+        return root;
+    }
+
+    private List<Step> planOneIed(RunSpec spec, RunSpec.Ied ied, EventSchedulePlanner.Schedule schedule,
+                                  Path runDir) throws IOException {
         Path stepsDir = runDir.resolve("steps");
         Path attacksDir = stepsDir.resolve("attacks");
         Path benignDir = runDir.resolve("benign");
@@ -67,7 +107,7 @@ public final class RunPlanner {
         List<Step> steps = new ArrayList<>();
 
         Path benignConfig = stepsDir.resolve("create_benign.json");
-        write(benignConfig, benignAction(spec, ied, spec.randomSeed, benignDir));
+        write(benignConfig, benignAction(spec, ied, spec.randomSeed, benignDir, eventSchedule(schedule, 0)));
         steps.add(new Step("create_benign", benignConfig));
 
         Path attackConfig = stepsDir.resolve("create_attack_dataset.json");
@@ -78,7 +118,8 @@ public final class RunPlanner {
         return steps;
     }
 
-    private List<Step> planSeveralIeds(RunSpec spec, List<RunSpec.Ied> ieds, Path runDir) throws IOException {
+    private List<Step> planSeveralIeds(RunSpec spec, List<RunSpec.Ied> ieds, EventSchedulePlanner.Schedule schedule,
+                                       Path runDir) throws IOException {
         Path stepsDir = runDir.resolve("steps");
         String perIedFile = "dataset." + spec.output.format;
         List<Step> steps = new ArrayList<>();
@@ -100,7 +141,7 @@ public final class RunPlanner {
             List<Integer> attacks = attacksOn(spec, name);
 
             Path benignConfig = iedSteps.resolve("create_benign.json");
-            write(benignConfig, benignAction(spec, ied, seed, benignDir));
+            write(benignConfig, benignAction(spec, ied, seed, benignDir, eventSchedule(schedule, i)));
             steps.add(new Step("create_benign (" + name + ")", benignConfig));
 
             Path attackConfig = iedSteps.resolve("create_attack_dataset.json");
@@ -142,6 +183,8 @@ public final class RunPlanner {
         iedsJson.addProperty("seedDerivation", "IED 0 uses the base seed; IED i>0 uses "
                 + "splitmix64(base + i * 0x9E3779B97F4A7C15) & (2^53 - 1)");
         iedsJson.addProperty("iedColumn", IED_COLUMN);
+        iedsJson.addProperty("eventSchedule", schedule == null ? EventSchedulePlanner.INDEPENDENT
+                : EventSchedulePlanner.SHARED);
         iedsJson.add("ieds", summary);
         write(runDir.resolve("ieds.json"), iedsJson);
         return steps;
@@ -206,7 +249,8 @@ public final class RunPlanner {
         return base + "." + spec.output.format;
     }
 
-    private JsonObject benignAction(RunSpec spec, RunSpec.Ied ied, long seed, Path benignDir) {
+    private JsonObject benignAction(RunSpec spec, RunSpec.Ied ied, long seed, Path benignDir,
+                                    JsonObject eventSchedule) {
         JsonObject root = new JsonObject();
         root.addProperty("action", "create_benign");
         root.addProperty("description", "ERENO UI run: benign traffic");
@@ -236,6 +280,7 @@ public final class RunPlanner {
         root.add("electricalSources", sources);
 
         root.addProperty("randomSeed", seed);
+        if (eventSchedule != null) root.add("eventSchedule", eventSchedule);
         return root;
     }
 
