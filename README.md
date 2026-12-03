@@ -68,12 +68,40 @@ Run datasets are byte-identical across Windows, Linux and the image for the same
 
    The same spec and seed give a byte-identical dataset. **Run again** in the UI regenerates it.
 
-## Backend API (`java -jar api/target/ERENO-1.0-SNAPSHOT-uber.jar serve`, run from `api/`)
+### Several IEDs
+
+A run can describe up to 16 IEDs, each with its own GOOSE identity (name, gocbRef, goID, MACs, APPID), and each attack names the IEDs it targets.
+- Each IED is generated on its own, with a seed derived from the run seed (IED 0 keeps the run seed), in `runs/{id}/ieds/NN_name/`.
+- A last step merges the per-IED datasets by GOOSE timestamp and adds an `iedId` column.
+- Features that compare a message with the previous one (stDiff, sqDiff, timestampDiff, ...) are computed within each IED's own stream, as a real subscriber does, and never recomputed after the merge.
+- A run with a single IED generates exactly what it did before multi-IED support.
+
+### Shared fault schedule
+
+By default each IED draws its own faults (`independent`). On the benign step, **Fault schedule → Shared by the substation** makes one schedule for the whole run instead:
+- The faults are drawn once per run from the seed and saved in `runs/{id}/schedule.json`.
+- The Sampled Values show a fault only in those seconds.
+- Every IED reacts to the same faults according to its role:
+  - line protection at either end;
+  - backup;
+  - breaker failure;
+  - bus protection;
+  - bay control unit (breaker position);
+  - autorecloser;
+  - the original behaviour (`legacy`).
+- The breaker opens when the simulation shows the fault cleared. Breaker failure is drawn per fault.
+- Timings are editable ranges whose defaults come from the IEC 61850 / protection literature; the catalog lists the source of each one.
+
+See [`api/README.md`](api/README.md#shared-fault-schedule) for the details.
+
+## Backend API
+
+Started by `java -jar target/ERENO-1.0-SNAPSHOT-uber.jar serve`, run from `api/`.
 
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/api/health` | liveness |
-| GET | `/api/catalog` | attack templates, electrical-source resolutions, defaults |
+| GET | `/api/catalog` | attack templates, electrical-source resolutions, defaults, IED reaction roles and substation timings |
 | POST | `/api/runs` | validate and queue a run (201, or 400 with `errors[{field, message}]`) |
 | GET | `/api/runs` · `/api/runs/{id}` | list runs · status, spec, files and log tail |
 | GET | `/api/runs/{id}/log` · `/api/runs/{id}/files/{path}` | full log · download a file |
@@ -86,13 +114,13 @@ The server binds to `127.0.0.1` by default.
 - `ERENO_API_CORS_ORIGIN` sets the allowed UI origin (default `http://localhost:5173`).
 - `-Dereno.runner.jvmArgs="-Xmx8g"` passes JVM options to the generation processes, for large datasets.
 
-The core keeps working from the command line as before, e.g. `java -jar target/ERENO-1.0-SNAPSHOT-uber.jar config/pipelines/pipeline_quickstart.json` from `api/`.
+The core keeps working from the command line as before, e.g. `java -jar target/ERENO-1.0-SNAPSHOT-uber.jar config/pipelines/pipeline_quickstart.json` from `api/`. [`api/README.md`](api/README.md) covers the actions, configs, attacks and dataset columns; [`app/README.md`](app/README.md) covers the UI.
 
 ## Tests
 
 ```bash
-cd api && mvn test     # core + API, including a real small generation (RunEndToEndTest)
-cd app && npm test     # run-spec builder (vitest); also: npm run lint, npm run build
+cd api && mvn test     # core + API, including real small generations (one IED, several IEDs, shared schedule)
+cd app && npm test     # run-spec builder and run sheet (vitest); also: npm run lint, npm run build
 ```
 
 ## License
