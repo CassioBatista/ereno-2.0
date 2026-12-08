@@ -51,6 +51,17 @@ public class MasqueradeFakeNormalED extends ProtectionIED {
 
     protected ArrayList<Goose> messages;
 
+    /**
+     * Whether addMessage keeps the legacy cap on ConfigLoader.gooseFlow.numberOfMessages. The creator
+     * drops it when the cap sits below its target, a case where the legacy loop never ended (standalone
+     * attack JVM, where the static is 0). Runs that ended before keep the cap, so their output is unchanged.
+     */
+    private boolean legacyCap = true;
+
+    public void setLegacyCap(boolean legacyCap) {
+        this.legacyCap = legacyCap;
+    }
+
     @Override
     public void enableRandomOffsets(int max) {
         super.enableRandomOffsets(max);
@@ -70,7 +81,7 @@ public class MasqueradeFakeNormalED extends ProtectionIED {
 
     @Override
     public void addMessage(EthernetFrame periodicGoose) {
-        if (ConfigLoader.gooseFlow.numberOfMessages >= messages.size()) {
+        if (!legacyCap || ConfigLoader.gooseFlow.numberOfMessages >= messages.size()) {
             this.messages.add((Goose) periodicGoose);
         } else {
             Logger.getLogger("addMessage").warning("Adding more GOOSE than the predefined threshold. There is something wrong with your logic.");

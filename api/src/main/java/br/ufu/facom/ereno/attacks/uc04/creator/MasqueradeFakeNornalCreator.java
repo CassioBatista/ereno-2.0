@@ -7,6 +7,7 @@ package br.ufu.facom.ereno.attacks.uc04.creator;
 
 import br.ufu.facom.ereno.attacks.uc04.devices.MasqueradeFakeNormalED;
 import br.ufu.facom.ereno.benign.uc00.creator.MessageCreator;
+import br.ufu.facom.ereno.config.ConfigLoader;
 import br.ufu.facom.ereno.general.IED;
 import br.ufu.facom.ereno.general.ProtectionIED;
 import br.ufu.facom.ereno.messages.EthernetFrame;
@@ -51,6 +52,11 @@ public class MasqueradeFakeNornalCreator implements MessageCreator {
         if (seeds.size() < 1) {
             throw new IllegalArgumentException("There must be at least one seed message. Try again.");
         }
+
+        // The legacy cap in addMessage stops the list at gooseFlow.numberOfMessages + 1 messages. Below the
+        // target this loop never ends, so the cap is dropped there (ProtectionIED already dropped it).
+        // Where the loop did end, the cap stays and the output is unchanged.
+        attacker.setLegacyCap(ConfigLoader.gooseFlow.numberOfMessages + 1 >= masqueradeMessages);
 
         while (((ProtectionIED) ied).getMessages().size() < masqueradeMessages) {
             Goose randomFaultySeed = seeds.get(randomBetween(0, seeds.size() - 1));
