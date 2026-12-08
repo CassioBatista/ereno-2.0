@@ -38,6 +38,14 @@ public class RunSpec {
         public GooseFlow gooseFlow = new GooseFlow();
         /** How this IED reacts to the faults of a shared schedule; ignored when it is independent. */
         public Reaction reaction = new Reaction();
+        /**
+         * Which end of the line this IED's merging unit measures: "local"
+         * (Samambaia, the original ERENO stream) or "remote" (Serra da Mesa,
+         * the other end of the same simulated line). Absent means local and
+         * leaves the generated configs unchanged. A one-IED run that needs the
+         * remote end uses {@code ieds} with a single entry.
+         */
+        public String svSide;
 
         public Ied() {
         }

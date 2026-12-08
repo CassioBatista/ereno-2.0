@@ -12,6 +12,8 @@ public class MergingUnit extends IED {
     protected ArrayList<Sv> messages;
 
     String[] payloadFiles;
+    /** Ponta da linha publicada; LOCAL (sb) é o comportamento original. */
+    private SVCreator.Side side = SVCreator.Side.LOCAL;
 
     public MergingUnit(String[] payloadFiles) {
         this.messages = new ArrayList<>();
@@ -30,16 +32,16 @@ public class MergingUnit extends IED {
      * the waveform proportionally; e.g. stride=99 yields ~48 sps.
      */
     public void runWithStride(int numberOfSVMessages, int stride) {
-        SVCreator creator = new SVCreator(payloadFiles, stride);
+        SVCreator creator = new SVCreator(payloadFiles, stride, side);
         messageCreator = creator;
         Logger.getLogger("SVCreator").info("Initial Timestamp: "+ getInitialTimestamp()
-                + ", stride=" + stride);
+                + ", stride=" + stride + ", side=" + side);
         creator.generate(this, numberOfSVMessages);
     }
 
     /** Modo cronograma: ver {@link SVCreator#generateScheduled}. */
     public void runScheduled(int seconds, int stride, int[] faultSeconds) {
-        SVCreator creator = new SVCreator(payloadFiles, stride);
+        SVCreator creator = new SVCreator(payloadFiles, stride, side);
         messageCreator = creator;
         creator.generateScheduled(this, seconds, faultSeconds);
     }
@@ -60,5 +62,13 @@ public class MergingUnit extends IED {
 
     public void setPayloadFiles(String[] payloadFiles) {
         this.payloadFiles = payloadFiles;
+    }
+
+    public SVCreator.Side getSide() {
+        return side;
+    }
+
+    public void setSide(SVCreator.Side side) {
+        this.side = side == null ? SVCreator.Side.LOCAL : side;
     }
 }

@@ -39,6 +39,7 @@ public final class RunSpecValidator {
     private static final Pattern RESOLUTION = Pattern.compile("^res\\d+$");
     private static final Set<String> FORMATS = Set.of("csv", "arff");
     private static final Set<String> SV_STRATEGIES = Set.of("DECIMATED", "UPSTREAM_FAITHFUL");
+    private static final Set<String> SV_SIDES = Set.of("local", "remote");
 
     // Mirrors ProgrammableCreatorC (uc11).
     private static final Set<String> PROG_OPS = Set.of("set", "add", "scale", "drop", "duplicate");
@@ -147,6 +148,9 @@ public final class RunSpecValidator {
             }
             validateSetupIED(ied.setupIED, p, errors);
             validateGooseFlow(ied.gooseFlow, p, errors);
+            if (ied.svSide != null && !SV_SIDES.contains(ied.svSide)) {
+                errors.add(new FieldError(p + "svSide", "Must be local or remote"));
+            }
         }
         if (ieds.size() > 1) validateDistinctIdentities(ieds, errors);
     }

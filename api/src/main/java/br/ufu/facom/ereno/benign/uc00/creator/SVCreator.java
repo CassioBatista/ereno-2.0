@@ -11,10 +11,44 @@ import java.util.StringTokenizer;
 import java.util.logging.Logger;
 
 public class SVCreator implements MessageCreator {
+
+    /**
+     * Ponta da linha em que a merging unit está (opt-in). Cada .out simula a
+     * mesma linha vista das duas subestações; LOCAL é o que o ERENO sempre
+     * publicou. Os nomes das colunas no dataset (isb*, vsb*) não mudam: eles
+     * passam a significar "corrente e tensão da própria ponta".
+     */
+    public enum Side {
+        /** Samambaia (sb): isbA-C, vsbA-C, colunas 1-3 e 7-9 do .out. */
+        LOCAL(1, 2, 3, 7, 8, 9),
+        /** Serra da Mesa (sm): ismA-C, vsmA-C, colunas 4-6 e 10-12 do .out. */
+        REMOTE(4, 5, 6, 10, 11, 12);
+
+        private final int[] cols;
+
+        Side(int... cols) {
+            this.cols = cols;
+        }
+
+        /** "local" ou "remote" (sem diferenciar maiúsculas); ausente = LOCAL. */
+        public static Side parse(String value) {
+            if (value == null || value.trim().isEmpty()) return LOCAL;
+            switch (value.trim().toLowerCase(java.util.Locale.ROOT)) {
+                case "local":
+                    return LOCAL;
+                case "remote":
+                    return REMOTE;
+                default:
+                    throw new IllegalArgumentException("svSide must be \"local\" or \"remote\", got \"" + value + "\"");
+            }
+        }
+    }
+
     private float offset = 0;
     private final String[] payloadFiles;
     private final int stride;
-    private MergingUnit mu; // This is the samambaia (sb) substation MU
+    private final Side side;
+    private MergingUnit mu; // MU at the line end chosen by side (sb by default)
     String[] columnsTitle = {
             "Time",
             "isbA", "isbB", "isbC",  // Current substation Samambaia
@@ -31,8 +65,20 @@ public class SVCreator implements MessageCreator {
      *               fidelity (legacy), N > 1 = decimated waveform.
      */
     public SVCreator(String[] payloadFiles, int stride) {
+        this(payloadFiles, stride, Side.LOCAL);
+    }
+
+    /** @param side ponta da linha cujas correntes e tensões o SV publica. */
+    public SVCreator(String[] payloadFiles, int stride, Side side) {
         this.payloadFiles = payloadFiles;
         this.stride = Math.max(1, stride);
+        this.side = side == null ? Side.LOCAL : side;
+    }
+
+    /** Amostra SV no instante {@code time} com os seis canais da ponta escolhida. */
+    private Sv sample(float time, Float[] v) {
+        int[] c = side.cols;
+        return new Sv(time, v[c[0]], v[c[1]], v[c[2]], v[c[3]], v[c[4]], v[c[5]]);
     }
 
     @Override
@@ -54,7 +100,7 @@ public class SVCreator implements MessageCreator {
                     Logger.getLogger(" ").info(+countMessages+" messages SV. Finished one electrical file: 4763 multiple: " + countMessages / 4763);
                 }
                 if (mu.getMessages().size() < numberOfSVMessages) {
-                    mu.addMessage(new Sv(offset + lines[0], lines[1], lines[2], lines[3], lines[7], lines[8], lines[9]));
+                    mu.addMessage(sample(offset + lines[0], lines));
                 } else {
                     Logger.getLogger("SVCreator.generate()").info(+mu.getMessages().size() + " SV messages generated.");
                     break;
@@ -118,11 +164,12 @@ public class SVCreator implements MessageCreator {
                     while (rows.get(src)[0] - base >= 0.5 && src - shift >= 0) src -= shift;
                 }
                 Float[] v = rows.get(Math.min(src, rows.size() - 1));
-                mu.addMessage(new Sv(k + (float) rel, v[1], v[2], v[3], v[7], v[8], v[9]));
+                mu.addMessage(sample(k + (float) rel, v));
             }
         }
         Logger.getLogger("SVCreator.generateScheduled()").info(mu.getMessages().size()
-                + " SV messages over " + seconds + " s, " + faults.size() + " fault seconds (stride=" + stride + ").");
+                + " SV messages over " + seconds + " s, " + faults.size() + " fault seconds (stride=" + stride
+                + ", side=" + side + ").");
     }
 
     protected ArrayList<Float[]> parseElectricalMeasurementsFromCsv(String[] files, int scale, String columns[]) {

@@ -269,6 +269,8 @@ public final class RunPlanner {
         generation.addProperty("svStrategy", spec.benign.svStrategy);
         generation.addProperty("svSamplesPerGoose",
                 spec.benign.svSamplesPerGoose == null ? 80 : spec.benign.svSamplesPerGoose);
+        // Só quando pedido: sem svSide o step sai idêntico ao de antes.
+        if (ied.svSide != null) generation.addProperty("svSide", ied.svSide);
         root.add("generation", generation);
 
         root.add("gooseFlow", GSON.toJsonTree(ied.gooseFlow));

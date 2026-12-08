@@ -8,6 +8,7 @@ import java.util.logging.Logger;
 import com.google.gson.Gson;
 
 import br.ufu.facom.ereno.SubstationNetwork;
+import br.ufu.facom.ereno.benign.uc00.creator.SVCreator;
 import br.ufu.facom.ereno.benign.uc00.devices.LegitimateProtectionIED;
 import br.ufu.facom.ereno.benign.uc00.devices.MergingUnit;
 import br.ufu.facom.ereno.config.ConfigLoader;
@@ -61,6 +62,13 @@ public class CreateBenignAction {
             public int faultProbability = 5;
             public String svStrategy = "DECIMATED";
             public int svSamplesPerGoose = 48;
+            /**
+             * Ponta da linha que a merging unit publica (opt-in): "local"
+             * (Samambaia, o padrão) ou "remote" (Serra da Mesa). Ausente =>
+             * local, mesmos bytes de antes. As colunas isbA-C e vsbA-C do dataset
+             * mantêm o nome e carregam a ponta escolhida.
+             */
+            public String svSide;
         }
 
         public static class GooseFlowConfig {
@@ -94,6 +102,10 @@ public class CreateBenignAction {
         try (java.io.FileReader reader = new java.io.FileReader(configPath)) {
             Gson gson = new Gson();
             Config config = gson.fromJson(reader, Config.class);
+
+        // Falha cedo em valor inválido, antes de criar qualquer saída: cair em
+        // "local" sem aviso geraria a ponta errada com aparência de dado válido.
+        final SVCreator.Side svSide = SVCreator.Side.parse(config.generation.svSide);
 
         // Populate ConfigLoader for compatibility with existing code
         populateConfigLoader(config);
@@ -156,16 +168,17 @@ public class CreateBenignAction {
         final int totalSv = config.generation.numberOfMessages * svSamplesPerGoose;
         LOGGER.info(() -> "SV strategy: " + strategy
                 + " (svSamplesPerGoose=" + svSamplesPerGoose + ", stride=" + svStride
-                + ", totalSv=" + totalSv + ")");
+                + ", totalSv=" + totalSv + ", side=" + svSide + ")");
 
         // Build the substation network and devices.
         SubstationNetwork network = new SubstationNetwork();
 
         LegitimateProtectionIED ied;
         if (config.eventSchedule != null) {
-            ied = generateScheduled(config, network, electricalFiles, svStride);
+            ied = generateScheduled(config, network, electricalFiles, svStride, svSide);
         } else {
             MergingUnit mu = new MergingUnit(electricalFiles);
+            mu.setSide(svSide);
             LOGGER.info(() -> "Generating SV stream from " + electricalFiles.length + " electrical-source files...");
             mu.runWithStride(totalSv, svStride);
             for (Sv sv : mu.getMessages()) {
@@ -217,7 +230,8 @@ public class CreateBenignAction {
      * não usa o RNG, então a ordem não muda nada.
      */
     private static LegitimateProtectionIED generateScheduled(Config config, SubstationNetwork network,
-                                                             String[] electricalFiles, int svStride) {
+                                                             String[] electricalFiles, int svStride,
+                                                             SVCreator.Side svSide) {
         Config.EventScheduleConfig schedule = config.eventSchedule;
         double[] changes = schedule.statusChanges == null ? new double[0] : schedule.statusChanges.clone();
         java.util.Arrays.sort(changes);
@@ -237,6 +251,7 @@ public class CreateBenignAction {
 
         int seconds = (int) Math.ceil(last) + 2;
         MergingUnit mu = new MergingUnit(electricalFiles);
+        mu.setSide(svSide);
         mu.runScheduled(seconds, svStride, faultSeconds);
         for (Sv sv : mu.getMessages()) {
             network.processBusMessages.add(sv);
