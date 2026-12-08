@@ -1,5 +1,6 @@
 package br.ufu.facom.ereno.attacks.uc03.creator;
 
+import br.ufu.facom.ereno.attacks.timing.EventTimeline;
 import br.ufu.facom.ereno.config.AttackConfig;
 import br.ufu.facom.ereno.config.ConfigLoader;
 import br.ufu.facom.ereno.general.ProtectionIED;
@@ -9,7 +10,10 @@ import br.ufu.facom.ereno.general.IED;
 import br.ufu.facom.ereno.messages.Goose;
 
 import java.util.ArrayList;
+import java.util.List;
 import java.util.logging.Logger;
+
+import com.google.gson.JsonObject;
 
 import static br.ufu.facom.ereno.general.IED.randomBetween;
 
@@ -32,6 +36,10 @@ public class MasqueradeFakeFaultCreatorC implements MessageCreator {
 
     @Override
     public void generate(IED ied, int numInstances) {
+        if (config.hasObject("timing")) {
+            generateTimed(ied, numInstances);
+            return;
+        }
         // Resolve config knobs once
         double faultProbability = config.getNestedProb("fault", "prob", 0.6);
         int delayMin = config.getNestedRangeMinInt("fault", "durationMs", 50);
@@ -117,6 +125,80 @@ public class MasqueradeFakeFaultCreatorC implements MessageCreator {
         Logger.getLogger("MasqueradeFakeFaultCreatorC").info(
                 () -> "Masquerade fake fault: emitted=" + emittedFinal
                         + " skipped(prob)=" + skippedFinal);
+    }
+
+    /**
+     * Mudança C (opt-in, config "timing"): o fake fault sai num instante
+     * escolhido em relação às faltas reais do cronograma compartilhado.
+     * <ul>
+     *   <li>{@code mode = "during-fault"}: dentro de uma falta real, como o SV
+     *       da ponta deste IED a mostra; a linha carrega corrente de falta de
+     *       verdade, o caso em que um conselheiro físico vetaria o alarme;</li>
+     *   <li>{@code mode = "outside-fault"}: fora das faltas e dos estados de
+     *       evento do próprio IED, com {@code marginMs} (padrão 100) de folga,
+     *       em qualquer fase do segundo.</li>
+     * </ul>
+     * {@code burst = true} repete o evento com o backoff de um IED legítimo.
+     * O estado publicado é o de evento (o inverso do estado normal, o da
+     * primeira mensagem legítima), ou {@code cbStatus} se o config o fixar.
+     * Os demais parâmetros do modo aleatório (fault.prob, durationMs, analog,
+     * trapArea, incrementStNumOnFault, sqnumMode) não se aplicam aqui.
+     */
+    private void generateTimed(IED ied, int numInstances) {
+        JsonObject timing = config.getObject("timing");
+        String mode = timing.has("mode") ? timing.get("mode").getAsString() : "";
+        boolean burst = timing.has("burst") && timing.get("burst").getAsBoolean();
+        double margin = (timing.has("marginMs") ? timing.get("marginMs").getAsDouble() : 100.0) / 1000.0;
+
+        EventTimeline timeline = EventTimeline.require("masquerade_fault");
+        List<Goose> sorted = EventTimeline.sortedByTime(legitimateMessages);
+        double from = sorted.get(0).getTimestamp();
+        double to = sorted.get(sorted.size() - 1).getTimestamp();
+
+        List<double[]> windows;
+        switch (mode) {
+            case "during-fault":
+                windows = EventTimeline.clip(timeline.faultWindows(), from, to);
+                break;
+            case "outside-fault": {
+                List<double[]> busy = new ArrayList<>(EventTimeline.widen(timeline.faultWindows(), margin));
+                busy.addAll(EventTimeline.widen(timeline.finiteEventWindows(), margin));
+                busy.addAll(EventTimeline.widen(timeline.latchedEventWindow(to), margin));
+                windows = EventTimeline.complement(busy, from, to);
+                break;
+            }
+            default:
+                throw new IllegalArgumentException("masquerade_fault timing.mode must be during-fault or outside-fault, got \""
+                        + mode + "\"");
+        }
+        if (windows.isEmpty()) {
+            throw new IllegalStateException("masquerade_fault timing.mode = " + mode
+                    + ": no such window inside the benign timeline [" + from + ", " + to + "] s");
+        }
+
+        int normal = sorted.get(0).getCbStatus();
+        int cbStatus = config.getRaw().has("cbStatus") ? config.getInt("cbStatus", 1) : 1 - normal;
+        int[] ttlMsValues = config.getIntArray("ttlMsValues", new int[0]);
+
+        ProtectionIED attacker = (ProtectionIED) ied;
+        int events = 0;
+        while (attacker.getMessages().size() < numInstances) {
+            double at = EventTimeline.sample(windows, ConfigLoader.RNG);
+            Goose context = EventTimeline.lastBefore(sorted, at);
+            int room = numInstances - attacker.getMessages().size();
+            for (Goose g : EventTimeline.fakeEvent(attacker, context, at, cbStatus, burst,
+                    GSVDatasetWriter.label[3], room)) {
+                if (ttlMsValues.length > 0) {
+                    g.setGooseTimeAllowedtoLive(ttlMsValues[randomBetween(0, ttlMsValues.length - 1)]);
+                }
+                attacker.addMessage(g);
+            }
+            events++;
+        }
+        final int eventsFinal = events;
+        Logger.getLogger("MasqueradeFakeFaultCreatorC").info(() -> "Masquerade fake fault (timing " + mode
+                + (burst ? ", burst" : "") + "): " + eventsFinal + " events, " + attacker.getMessages().size()
+                + " messages in " + windows.size() + " windows");
     }
 
     /**

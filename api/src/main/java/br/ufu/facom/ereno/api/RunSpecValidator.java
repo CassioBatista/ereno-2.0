@@ -85,7 +85,64 @@ public final class RunSpecValidator {
         validateAttacks(spec.attacks, errors);
         validateTargets(spec, errors);
         validateReactions(spec, errors);
+        validateTiming(spec, errors);
         return errors;
+    }
+
+    /** Modos de "timing" (mudança C) de cada tipo de ataque que o aceita. */
+    static final Map<String, Set<String>> TIMING_MODES = Map.of(
+            "masquerade_fault", Set.of("during-fault", "outside-fault"),
+            "masquerade_normal", Set.of("reclose", "lockout"));
+
+    /** Mudança C: ataques sincronizados com os eventos reais do cronograma compartilhado. */
+    private static void validateTiming(RunSpec spec, List<FieldError> errors) {
+        if (spec.attacks == null) return;
+        for (int i = 0; i < spec.attacks.size(); i++) {
+            RunSpec.Attack a = spec.attacks.get(i);
+            if (a == null || a.config == null || !a.config.has("timing")) continue;
+            String p = "attacks[" + i + "].config.timing";
+            String type = stringOrNull(a.config, "attackType");
+            Set<String> modes = type == null ? null : TIMING_MODES.get(type.toLowerCase(java.util.Locale.ROOT));
+            if (modes == null) {
+                errors.add(new FieldError(p, "Only masquerade_fault and masquerade_normal accept timing"));
+                continue;
+            }
+            if (!EventSchedulePlanner.isShared(spec)) {
+                errors.add(new FieldError(p, "timing needs benign.eventSchedule = shared"));
+            }
+            if (!a.config.get("timing").isJsonObject()) {
+                errors.add(new FieldError(p, "Must be an object"));
+                continue;
+            }
+            JsonObject t = a.config.getAsJsonObject("timing");
+            String mode = stringOrNull(t, "mode");
+            if (mode == null || !modes.contains(mode)) {
+                errors.add(new FieldError(p + ".mode", "Must be one of " + new java.util.TreeSet<>(modes)));
+            }
+            if (t.has("burst") && !(t.get("burst").isJsonPrimitive() && t.get("burst").getAsJsonPrimitive().isBoolean())) {
+                errors.add(new FieldError(p + ".burst", "Must be true or false"));
+            }
+            if (t.has("marginMs") && (!isNumber(t.get("marginMs")) || t.get("marginMs").getAsDouble() < 0)) {
+                errors.add(new FieldError(p + ".marginMs", "Must be a number >= 0"));
+            }
+            if ("lockout".equals(mode) && !targetsHaveRole(spec, a, "bus")) {
+                // Só a proteção de barra trava o estado (depois de uma falha de disjuntor).
+                errors.add(new FieldError(p + ".mode", "lockout needs a target IED with the bus role"));
+            }
+        }
+    }
+
+    private static boolean targetsHaveRole(RunSpec spec, RunSpec.Attack attack, String role) {
+        List<RunSpec.Ied> ieds = spec.effectiveIeds();
+        for (RunSpec.Ied ied : ieds) {
+            if (ied == null || ied.reaction == null || !role.equals(ied.reaction.role)) continue;
+            if (ieds.size() == 1) return true;
+            if (attack.targets == null || ied.setupIED == null || ied.setupIED.iedName == null) continue;
+            for (String t : attack.targets) {
+                if (t != null && t.trim().equals(ied.setupIED.iedName.trim())) return true;
+            }
+        }
+        return false;
     }
 
     /** Papéis e parâmetros do cronograma compartilhado; só valem com eventSchedule = shared. */

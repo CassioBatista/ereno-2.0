@@ -67,6 +67,12 @@ public final class EventSchedulePlanner {
         public final List<String> uncleared;
         /** {tempo morto, fechamento} (s) de cada falta com recloseDraw = per-fault; null por run. */
         public double[][] reclose;
+        /**
+         * Por IED, [k + 0,5 s; fim] de cada falta, com o fim que a âncora dele
+         * usa (ponta remota com svSide = remote; ponta local ou as duas pontas,
+         * conforme clearingAnchor). É o que os ataques com "timing" recebem.
+         */
+        public List<double[][]> faultWindows;
 
         Schedule(int horizonSeconds, int[] faultSeconds, int[] breakerFailureSeconds, List<double[]> statusChanges,
                  List<String> roles, Map<String, double[]> substation, List<String> uncleared) {
@@ -140,6 +146,16 @@ public final class EventSchedulePlanner {
         Schedule schedule = new Schedule(horizon, faultSeconds, bf.stream().mapToInt(Integer::intValue).toArray(),
                 changes, roles, sub, uncleared);
         schedule.reclose = reclose;
+        schedule.faultWindows = new ArrayList<>();
+        for (int i = 0; i < ieds.size(); i++) {
+            double[][] w = new double[faults.size()][];
+            for (int j = 0; j < w.length; j++) {
+                ReactionModel.Fault f = faults.get(j);
+                double end = remote.get(i) ? f.clearingRemote : f.clearing;
+                w[j] = new double[]{f.second + FAULT_OFFSET_S, f.second + end};
+            }
+            schedule.faultWindows.add(w);
+        }
         return schedule;
     }
 

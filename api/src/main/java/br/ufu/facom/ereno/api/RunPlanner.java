@@ -127,8 +127,10 @@ public final class RunPlanner {
         steps.add(new Step("create_benign", benignConfig));
 
         Path attackConfig = stepsDir.resolve("create_attack_dataset.json");
-        write(attackConfig, attackAction(spec, allAttacks(spec), spec.randomSeed, benignDir, outputDir,
-                outputFileName(spec), attacksDir));
+        JsonObject oneIedAttack = attackAction(spec, allAttacks(spec), spec.randomSeed, benignDir, outputDir,
+                outputFileName(spec), attacksDir);
+        addEventTimeline(oneIedAttack, spec, allAttacks(spec), schedule, 0);
+        write(attackConfig, oneIedAttack);
         steps.add(new Step("create_attack_dataset", attackConfig));
 
         return steps;
@@ -162,6 +164,7 @@ public final class RunPlanner {
 
             Path attackConfig = iedSteps.resolve("create_attack_dataset.json");
             JsonObject attackAction = attackAction(spec, attacks, seed, benignDir, outputDir, perIedFile, attacksDir);
+            addEventTimeline(attackAction, spec, attacks, schedule, i);
             write(attackConfig, attackAction);
             steps.add(new Step("create_attack_dataset (" + name + ")", attackConfig));
 
@@ -352,6 +355,26 @@ public final class RunPlanner {
         root.add("attackSegments", segments);
         root.addProperty("randomSeed", seed);
         return root;
+    }
+
+    /**
+     * Mudança C: os eventos reais do IED i vão para o step de ataque só quando
+     * o cronograma é compartilhado e algum ataque dele tem "timing"; fora
+     * disso o step sai como antes.
+     */
+    private static void addEventTimeline(JsonObject attackAction, RunSpec spec, List<Integer> attackIndexes,
+                                         EventSchedulePlanner.Schedule schedule, int iedIndex) {
+        if (schedule == null) return;
+        boolean timed = false;
+        for (int a : attackIndexes) {
+            JsonObject cfg = spec.attacks.get(a).config;
+            if (cfg != null && cfg.has("timing")) timed = true;
+        }
+        if (!timed) return;
+        JsonObject timeline = new JsonObject();
+        timeline.add("faults", GSON.toJsonTree(schedule.faultWindows.get(iedIndex)));
+        timeline.add("statusChanges", GSON.toJsonTree(schedule.statusChanges.get(iedIndex)));
+        attackAction.add("eventTimeline", timeline);
     }
 
     static String slug(String s) {

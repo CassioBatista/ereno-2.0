@@ -21,7 +21,9 @@ import br.ufu.facom.ereno.attacks.uc02.devices.InverseReplayerIED;
 import br.ufu.facom.ereno.attacks.uc02.devices.InverseReplayerIEDC;
 import br.ufu.facom.ereno.attacks.uc03.devices.MasqueradeFakeFaultIED;
 import br.ufu.facom.ereno.attacks.uc03.devices.MasqueradeFakeFaultIEDC;
+import br.ufu.facom.ereno.attacks.timing.EventTimeline;
 import br.ufu.facom.ereno.attacks.uc04.devices.MasqueradeFakeNormalED;
+import br.ufu.facom.ereno.attacks.uc04.devices.MasqueradeFakeNormalIEDC;
 import br.ufu.facom.ereno.attacks.uc05.devices.InjectorIED;
 import br.ufu.facom.ereno.attacks.uc05.devices.InjectorIEDC;
 import br.ufu.facom.ereno.attacks.uc06.devices.HighStNumInjectorIED;
@@ -78,7 +80,18 @@ public class CreateAttackDatasetAction {
         // config produza os mesmos bytes (Fase 2.0 do journal). Ausente => o
         // comportamento anterior (RNG semeada pelo relógio).
         public Long randomSeed;
-        
+        // Mudança C (opt-in): eventos reais do cronograma compartilhado, para
+        // os ataques com "timing" escolherem o instante. Ausente => nenhum
+        // ataque consulta isto e a geração é a de antes.
+        public EventTimelineConfig eventTimeline;
+
+        public static class EventTimelineConfig {
+            /** [início, fim] (s) de cada falta, como o SV da ponta deste IED a mostra. */
+            public double[][] faults = new double[0][];
+            /** Instantes (s, crescentes) em que este IED troca de estado. */
+            public double[] statusChanges = new double[0];
+        }
+
         public static class InputConfig {
             public String benignDataPath;
             public boolean verifyBenignData = true;
@@ -118,6 +131,16 @@ public class CreateAttackDatasetAction {
         
         // Load configuration
         Config config = loadConfig(configPath);
+        EventTimeline.setCurrent(config.eventTimeline == null ? null
+                : new EventTimeline(config.eventTimeline.faults, config.eventTimeline.statusChanges));
+        try {
+            run(config, configPath);
+        } finally {
+            EventTimeline.setCurrent(null);
+        }
+    }
+
+    private static void run(Config config, String configPath) throws Exception {
 
         // Semente determinística (Fase 2.0): aplicada antes de qualquer sorteio
         // dos creators. Sem ela, a mesma config gera bytes diferentes a cada
@@ -550,9 +573,15 @@ public class CreateAttackDatasetAction {
                 return useLegacy ? new InverseReplayerIED(benignIED) : new InverseReplayerIEDC(benignIED, attackConfig);
                 
             case "masquerade_fault":
+                if (useLegacy && attackConfig.hasObject("timing")) {
+                    throw new IllegalArgumentException("masquerade_fault \"timing\" needs the configurable "
+                            + "attacks (input.useLegacy = false)");
+                }
                 return useLegacy ? new MasqueradeFakeFaultIED(benignIED) : new MasqueradeFakeFaultIEDC(benignIED, attackConfig);
                 
             case "masquerade_normal":
+                // Mudança C: com "timing" o fake normal sai sincronizado com os eventos reais.
+                if (attackConfig.hasObject("timing")) return new MasqueradeFakeNormalIEDC(benignIED, attackConfig);
                 return new MasqueradeFakeNormalED();
                 
             case "random_injection":
