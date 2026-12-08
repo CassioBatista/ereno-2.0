@@ -11,6 +11,7 @@ import java.util.logging.Logger;
 import br.ufu.facom.ereno.attacks.uc03.devices.MasqueradeFakeFaultIED;
 import br.ufu.facom.ereno.benign.uc00.creator.MessageCreator;
 import br.ufu.facom.ereno.benign.uc00.devices.LegitimateProtectionIED;
+import br.ufu.facom.ereno.config.ConfigLoader;
 import br.ufu.facom.ereno.dataExtractors.GSVDatasetWriter;
 import br.ufu.facom.ereno.general.IED;
 import static br.ufu.facom.ereno.general.IED.randomBetween;
@@ -38,6 +39,11 @@ public class MasqueradeFakeFaultCreator implements MessageCreator {
         //This uses a legitimate message as seed
         generateSeedGoose(attacker.getVictimIED()); // uncomment it to generate a new seedMessage
         Logger.getLogger("getSeedMessage()").info(() -> "Seed message sent at: " + seedMessage.getTimestamp());
+
+        // The legacy cap in addMessage stops the list at gooseFlow.numberOfMessages + 1 messages. Below the
+        // target this loop never ends, so the cap is dropped there (ProtectionIED already dropped it).
+        // Where the loop did end, the cap stays and the output is unchanged.
+        attacker.setLegacyCap(ConfigLoader.gooseFlow.numberOfMessages + 1 >= normalMessages);
 
         // Generate faults and normal randomly
         while (((ProtectionIED) ied).getMessages().size() < normalMessages) {
