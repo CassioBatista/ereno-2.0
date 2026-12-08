@@ -152,11 +152,19 @@ final class ReactionModel {
     static final class Fault {
         final int second;
         final double clearing;
+        /** Fim da falta medido só na ponta remota: âncora dos IEDs com svSide = remote. */
+        final double clearingRemote;
         final boolean breakerFailure;
 
         Fault(int second, double clearing, boolean breakerFailure) {
+            this(second, clearing, clearing, breakerFailure);
+        }
+
+        Fault(int second, double clearing, double clearingRemote, boolean breakerFailure) {
             this.second = second;
             this.clearing = clearing;
+            // Ponta remota sem eliminação mensurável: fica a âncora das duas pontas.
+            this.clearingRemote = Double.isNaN(clearingRemote) ? clearing : clearingRemote;
             this.breakerFailure = breakerFailure;
         }
     }
@@ -171,6 +179,19 @@ final class ReactionModel {
      */
     static List<double[]> statusChanges(List<Fault> faults, List<String> roles, List<Map<String, double[]>> params,
                                         Map<String, double[]> sub, SplittableRandom rng) {
+        return statusChanges(faults, roles, params, null, sub, rng);
+    }
+
+    /**
+     * @param remote por IED, se ele está na ponta remota da linha (svSide =
+     *               remote); null = todos locais, como antes. O IED remoto
+     *               ancora trip, fim da falta e religamento no
+     *               {@link Fault#clearingRemote}, com os mesmos sorteios: o rng
+     *               consome exatamente os mesmos números, então os IEDs locais
+     *               ficam idênticos com ou sem IEDs remotos no run.
+     */
+    static List<double[]> statusChanges(List<Fault> faults, List<String> roles, List<Map<String, double[]>> params,
+                                        List<Boolean> remote, Map<String, double[]> sub, SplittableRandom rng) {
         int n = roles.size();
         List<List<double[]>> pairs = new ArrayList<>();
         double[] lastOff = new double[n];
@@ -200,18 +221,36 @@ final class ReactionModel {
             } else {
                 trip = Math.max(f.second + f.clearing - breaker - goose, t0 + MIN_TRIP_S);
             }
-            trip += uniform(rng, -jitter, jitter);
+            double tripJitter = uniform(rng, -jitter, jitter);
+            trip += tripJitter;
             double bfTrip = trip + bfTimer + uniform(rng, -jitter, jitter);
             // Fim da falta: o que o SV mostra, ou a abertura dos adjacentes na falha de disjuntor.
             double clearEnd = f.breakerFailure ? bfTrip + goose + breaker : f.second + f.clearing;
-            double reclosed = clearEnd + deadTime + close + uniform(rng, -jitter, jitter);
+            double recloseJitter = uniform(rng, -jitter, jitter);
+            double reclosed = clearEnd + deadTime + close + recloseJitter;
+
+            // Ponta remota (A2): mesma cadeia ancorada no fim da falta que o SV
+            // dela mostra. Na falha de disjuntor os tempos são nominais e o SV
+            // não tem o caso, então as duas pontas ficam iguais.
+            double tripRemote = trip;
+            double clearEndRemote = clearEnd;
+            double reclosedRemote = reclosed;
+            if (!f.breakerFailure) {
+                tripRemote = Math.max(f.second + f.clearingRemote - breaker - goose, t0 + MIN_TRIP_S) + tripJitter;
+                clearEndRemote = f.second + f.clearingRemote;
+                reclosedRemote = clearEndRemote + deadTime + close + recloseJitter;
+            }
 
             for (int i = 0; i < n; i++) {
                 String role = roles.get(i);
                 Map<String, double[]> p = params.get(i);
+                boolean atRemote = remote != null && Boolean.TRUE.equals(remote.get(i));
+                double tripI = atRemote ? tripRemote : trip;
+                double clearEndI = atRemote ? clearEndRemote : clearEnd;
+                double reclosedI = atRemote ? reclosedRemote : reclosed;
                 double on = Double.NaN;
                 double off = Double.NaN;
-                double dropOff = clearEnd + reset + uniform(rng, -jitter, jitter);
+                double dropOff = clearEndI + reset + uniform(rng, -jitter, jitter);
                 double react = uniform(rng, 0, 2 * jitter); // processamento de quem assina um GOOSE
                 switch (role) {
                     case LEGACY:
@@ -219,17 +258,17 @@ final class ReactionModel {
                         off = on + EventSchedulePlanner.RESET_AFTER_S;
                         break;
                     case "line-primary":
-                        on = trip;
+                        on = tripI;
                         off = dropOff;
                         break;
                     case "line-remote":
-                        on = trip + draw(rng, p.get("channelMs")) / 1000.0 + react;
+                        on = tripI + draw(rng, p.get("channelMs")) / 1000.0 + react;
                         off = dropOff;
                         break;
                     case "backup":
                         // pickup vem antes do trip da primária (§2.8 da pesquisa)
                         on = Math.min(t0 + draw(rng, p.get("pickupMs")) / 1000.0 + uniform(rng, -jitter, jitter),
-                                trip - 0.001);
+                                tripI - 0.001);
                         off = dropOff;
                         break;
                     case "breaker-failure":
@@ -247,14 +286,14 @@ final class ReactionModel {
                     case "bcu": {
                         double debounce = draw(rng, p.get("debounceMs")) / 1000.0;
                         if (!f.breakerFailure) {
-                            on = clearEnd + debounce;
-                            off = reclosed;
+                            on = clearEndI + debounce;
+                            off = reclosedI;
                         }
                         break;
                     }
                     case "recloser":
-                        on = trip + goose + react;
-                        off = f.breakerFailure ? bfTrip + goose + react : reclosed;
+                        on = tripI + goose + react;
+                        off = f.breakerFailure ? bfTrip + goose + react : reclosedI;
                         break;
                     default:
                         throw new IllegalArgumentException("Unknown role " + role);

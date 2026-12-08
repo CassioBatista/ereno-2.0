@@ -89,6 +89,8 @@ public final class RunPlanner {
             JsonObject e = new JsonObject();
             e.addProperty("iedId", ieds.get(i).setupIED.iedName.trim());
             e.addProperty("role", schedule.roles.get(i));
+            // Só quando pedido (A2): sem svSide o schedule.json sai como antes.
+            if (ieds.get(i).svSide != null) e.addProperty("svSide", ieds.get(i).svSide);
             e.add("statusChanges", GSON.toJsonTree(schedule.statusChanges.get(i)));
             arr.add(e);
         }

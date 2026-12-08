@@ -87,11 +87,21 @@ public final class EventSchedulePlanner {
             if (Double.isNaN(clearing[i])) uncleared.add(files.get(i).getFileName().toString());
         }
 
+        // A2: IEDs cuja merging unit mede a ponta remota ancoram no fim da falta dessa ponta.
+        List<Boolean> remote = new ArrayList<>();
+        boolean anyRemote = false;
+        for (RunSpec.Ied ied : ieds) {
+            boolean r = "remote".equals(ied.svSide);
+            remote.add(r);
+            anyRemote |= r;
+        }
+        double[] clearingRemote = anyRemote ? SvFaultProfile.clearingTimes(files, SvFaultProfile.REMOTE_END) : clearing;
+
         Map<String, double[]> sub = ReactionModel.resolve(ReactionModel.SUBSTATION,
                 spec.benign.substation);
         int horizon = horizonSeconds(spec, ieds);
         List<ReactionModel.Fault> faults = faults(spec.randomSeed, spec.benign.faultProbability,
-                sub.get("breakerFailureProbability")[0], horizon, clearing);
+                sub.get("breakerFailureProbability")[0], horizon, clearing, clearingRemote);
 
         List<String> roles = new ArrayList<>();
         List<Map<String, double[]>> params = new ArrayList<>();
@@ -102,7 +112,7 @@ public final class EventSchedulePlanner {
             params.add(ReactionModel.resolve(ReactionModel.role(role).params, r == null ? null : r.params));
         }
         SplittableRandom reactionRng = new SplittableRandom(RunPlanner.iedSeed(spec.randomSeed ^ 0x5CED_0002L, 1));
-        List<double[]> changes = ReactionModel.statusChanges(faults, roles, params, sub, reactionRng);
+        List<double[]> changes = ReactionModel.statusChanges(faults, roles, params, remote, sub, reactionRng);
 
         int[] faultSeconds = new int[faults.size()];
         List<Integer> bf = new ArrayList<>();
@@ -137,6 +147,17 @@ public final class EventSchedulePlanner {
      */
     static List<ReactionModel.Fault> faults(long seed, int faultProbability, double breakerFailureProbability,
                                             int horizon, double[] clearing) {
+        return faults(seed, faultProbability, breakerFailureProbability, horizon, clearing, clearing);
+    }
+
+    /**
+     * @param clearingRemote âncora dos IEDs remotos, por arquivo (A2)
+     * Nenhuma das âncoras muda quais segundos têm falta, que segue o
+     * {@code clearing} das duas pontas; âncora NaN cai no {@code clearing}.
+     */
+    static List<ReactionModel.Fault> faults(long seed, int faultProbability, double breakerFailureProbability,
+                                            int horizon, double[] clearing,
+                                            double[] clearingRemote) {
         SplittableRandom rng = new SplittableRandom(RunPlanner.iedSeed(seed ^ 0x5CED_0001L, 1));
         double p = faultProbability / 100.0;
         List<ReactionModel.Fault> out = new ArrayList<>();
@@ -145,7 +166,8 @@ public final class EventSchedulePlanner {
             double bf = rng.nextDouble();
             double clear = clearing[k % clearing.length];
             if (fault < p && !Double.isNaN(clear)) {
-                out.add(new ReactionModel.Fault(k, clear, bf < breakerFailureProbability));
+                out.add(new ReactionModel.Fault(k, clear,
+                        clearingRemote[k % clearingRemote.length], bf < breakerFailureProbability));
             }
         }
         return out;
