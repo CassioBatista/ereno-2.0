@@ -106,6 +106,15 @@ public class RunSpec {
          * still carries fault current. Only with eventSchedule = "shared".
          */
         public String clearingAnchor;
+        /**
+         * How the reclose dead time and breaker closing time are drawn in the
+         * shared schedule. "per-run" (default, also when absent): once for the
+         * whole run, as before. "per-fault": once per fault, from a generator of
+         * their own, so trips and jitters stay those of the per-run schedule and
+         * only the reclose instants change. Needs eventSchedule = "shared" and a
+         * substation.deadTimeMs (or closeMs) range with min < max.
+         */
+        public String recloseDraw;
         /** Substation parameters of the shared schedule, as [min, max]; absent keys take the defaults. */
         public Map<String, double[]> substation = new LinkedHashMap<>();
     }

@@ -31,6 +31,10 @@ public final class EventSchedulePlanner {
     /** Âncora de cada IED no modo per-end (A3): o fim da falta que a própria ponta mostra. */
     public static final String PER_END = "per-end";
     public static final List<String> ANCHORS = Arrays.asList(SHARED, PER_END);
+    /** Sorteio do religamento (B): um por run (padrão) ou um por falta. */
+    public static final String PER_RUN = "per-run";
+    public static final String PER_FAULT = "per-fault";
+    public static final List<String> RECLOSE_DRAWS = Arrays.asList(PER_RUN, PER_FAULT);
 
     /** Instante da falta dentro do segundo da simulação elétrica. */
     static final double FAULT_OFFSET_S = 0.5;
@@ -61,6 +65,8 @@ public final class EventSchedulePlanner {
         public final List<String> roles;
         public final Map<String, double[]> substation;
         public final List<String> uncleared;
+        /** {tempo morto, fechamento} (s) de cada falta com recloseDraw = per-fault; null por run. */
+        public double[][] reclose;
 
         Schedule(int horizonSeconds, int[] faultSeconds, int[] breakerFailureSeconds, List<double[]> statusChanges,
                  List<String> roles, Map<String, double[]> substation, List<String> uncleared) {
@@ -117,8 +123,13 @@ public final class EventSchedulePlanner {
             roles.add(role);
             params.add(ReactionModel.resolve(ReactionModel.role(role).params, r == null ? null : r.params));
         }
+        // B: religamento sorteado por falta, de um gerador próprio (o principal não muda).
+        double[][] reclose = PER_FAULT.equals(spec.benign.recloseDraw)
+                ? ReactionModel.recloseDraws(faults.size(), sub,
+                        new SplittableRandom(RunPlanner.iedSeed(spec.randomSeed ^ 0x5CED_0003L, 1)))
+                : null;
         SplittableRandom reactionRng = new SplittableRandom(RunPlanner.iedSeed(spec.randomSeed ^ 0x5CED_0002L, 1));
-        List<double[]> changes = ReactionModel.statusChanges(faults, roles, params, remote, sub, reactionRng);
+        List<double[]> changes = ReactionModel.statusChanges(faults, roles, params, remote, reclose, sub, reactionRng);
 
         int[] faultSeconds = new int[faults.size()];
         List<Integer> bf = new ArrayList<>();
@@ -126,8 +137,10 @@ public final class EventSchedulePlanner {
             faultSeconds[i] = faults.get(i).second;
             if (faults.get(i).breakerFailure) bf.add(faults.get(i).second);
         }
-        return new Schedule(horizon, faultSeconds, bf.stream().mapToInt(Integer::intValue).toArray(),
+        Schedule schedule = new Schedule(horizon, faultSeconds, bf.stream().mapToInt(Integer::intValue).toArray(),
                 changes, roles, sub, uncleared);
+        schedule.reclose = reclose;
+        return schedule;
     }
 
     /**

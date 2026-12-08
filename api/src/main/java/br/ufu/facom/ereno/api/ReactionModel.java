@@ -193,6 +193,19 @@ final class ReactionModel {
      */
     static List<double[]> statusChanges(List<Fault> faults, List<String> roles, List<Map<String, double[]>> params,
                                         List<Boolean> remote, Map<String, double[]> sub, SplittableRandom rng) {
+        return statusChanges(faults, roles, params, remote, null, sub, rng);
+    }
+
+    /**
+     * @param reclose por falta, {tempo morto, fechamento} em segundos (mudança
+     *                B, recloseDraw = per-fault); null = um sorteio por run,
+     *                como antes. O rng principal sorteia os valores do run
+     *                mesmo quando {@code reclose} vem preenchido, então trips e
+     *                jitters não mudam: só o religamento.
+     */
+    static List<double[]> statusChanges(List<Fault> faults, List<String> roles, List<Map<String, double[]>> params,
+                                        List<Boolean> remote, double[][] reclose, Map<String, double[]> sub,
+                                        SplittableRandom rng) {
         int n = roles.size();
         List<List<double[]>> pairs = new ArrayList<>();
         double[] lastOff = new double[n];
@@ -205,7 +218,10 @@ final class ReactionModel {
         double deadTime = draw(rng, sub.get("deadTimeMs")) / 1000.0;
         double close = draw(rng, sub.get("closeMs")) / 1000.0;
 
-        for (Fault f : faults) {
+        for (int fi = 0; fi < faults.size(); fi++) {
+            Fault f = faults.get(fi);
+            double deadTimeF = reclose == null ? deadTime : reclose[fi][0];
+            double closeF = reclose == null ? close : reclose[fi][1];
             double t0 = f.second + EventSchedulePlanner.FAULT_OFFSET_S;
             double breaker = draw(rng, sub.get("breakerCycles")) / 60.0;
             double goose = draw(rng, sub.get("gooseMs")) / 1000.0;
@@ -228,7 +244,7 @@ final class ReactionModel {
             // Fim da falta: o que o SV mostra, ou a abertura dos adjacentes na falha de disjuntor.
             double clearEnd = f.breakerFailure ? bfTrip + goose + breaker : f.second + f.clearing;
             double recloseJitter = uniform(rng, -jitter, jitter);
-            double reclosed = clearEnd + deadTime + close + recloseJitter;
+            double reclosed = clearEnd + deadTimeF + closeF + recloseJitter;
 
             // Ponta remota (A2): mesma cadeia ancorada no fim da falta que o SV
             // dela mostra. Na falha de disjuntor os tempos são nominais e o SV
@@ -239,7 +255,7 @@ final class ReactionModel {
             if (!f.breakerFailure) {
                 tripRemote = Math.max(f.second + f.clearingRemote - breaker - goose, t0 + MIN_TRIP_S) + tripJitter;
                 clearEndRemote = f.second + f.clearingRemote;
-                reclosedRemote = clearEndRemote + deadTime + close + recloseJitter;
+                reclosedRemote = clearEndRemote + deadTimeF + closeF + recloseJitter;
             }
 
             for (int i = 0; i < n; i++) {
@@ -317,6 +333,20 @@ final class ReactionModel {
             double[] arr = new double[flat.size()];
             for (int j = 0; j < arr.length; j++) arr[j] = flat.get(j);
             out.add(arr);
+        }
+        return out;
+    }
+
+    /**
+     * Mudança B: {tempo morto, fechamento} (s) de cada falta, sorteados de um
+     * gerador só deles, na ordem das faltas; o mesmo spec dá os mesmos valores.
+     */
+    static double[][] recloseDraws(int faults, Map<String, double[]> sub, SplittableRandom rng) {
+        double[][] out = new double[faults][];
+        for (int i = 0; i < faults; i++) {
+            double dead = draw(rng, sub.get("deadTimeMs")) / 1000.0;
+            double close = draw(rng, sub.get("closeMs")) / 1000.0;
+            out[i] = new double[]{dead, close};
         }
         return out;
     }

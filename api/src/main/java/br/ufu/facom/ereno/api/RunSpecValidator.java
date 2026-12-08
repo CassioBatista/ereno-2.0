@@ -106,6 +106,13 @@ public final class RunSpecValidator {
         }
     }
 
+    /** Se o parâmetro da subestação, com os defaults, sorteia algo (min < max). */
+    private static boolean varies(Map<String, double[]> given, String key) {
+        double[] v = given == null ? null : given.get(key);
+        if (v == null || v.length < 1) v = ReactionModel.substationParam(key).defaults;
+        return v.length == 2 && v[0] < v[1];
+    }
+
     private static void params(List<FieldError> errors, String path, List<ReactionModel.Param> defs,
                                Map<String, double[]> given) {
         if (given == null) return;
@@ -283,6 +290,19 @@ public final class RunSpecValidator {
                     && !EventSchedulePlanner.SHARED.equals(b.eventSchedule)) {
                 // Sem cronograma compartilhado não há âncora: aceitar seria um no-op silencioso.
                 errors.add(new FieldError("benign.clearingAnchor", "per-end needs eventSchedule = shared"));
+            }
+        }
+        if (b.recloseDraw != null) {
+            if (!EventSchedulePlanner.RECLOSE_DRAWS.contains(b.recloseDraw)) {
+                errors.add(new FieldError("benign.recloseDraw", "Must be per-run or per-fault"));
+            } else if (EventSchedulePlanner.PER_FAULT.equals(b.recloseDraw)) {
+                if (!EventSchedulePlanner.SHARED.equals(b.eventSchedule)) {
+                    errors.add(new FieldError("benign.recloseDraw", "per-fault needs eventSchedule = shared"));
+                } else if (!varies(b.substation, "deadTimeMs") && !varies(b.substation, "closeMs")) {
+                    // Com intervalo degenerado (o padrão é 500-500 ms) o sorteio por falta não muda nada.
+                    errors.add(new FieldError("benign.recloseDraw",
+                            "per-fault needs a substation.deadTimeMs or closeMs range with min < max"));
+                }
             }
         }
         if (b.electricalSources == null || !RESOLUTION.matcher(b.electricalSources).matches()) {

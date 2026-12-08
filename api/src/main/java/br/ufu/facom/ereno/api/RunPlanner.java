@@ -80,6 +80,18 @@ public final class RunPlanner {
         root.addProperty("faultInstant", "k + " + EventSchedulePlanner.FAULT_OFFSET_S + " s");
         // Só quando pedido (A3): sem clearingAnchor o schedule.json sai como antes.
         if (spec.benign.clearingAnchor != null) root.addProperty("clearingAnchor", spec.benign.clearingAnchor);
+        // Só quando pedido (B): o religamento de cada falta, alinhado com faultSeconds.
+        if (spec.benign.recloseDraw != null) root.addProperty("recloseDraw", spec.benign.recloseDraw);
+        if (schedule.reclose != null) {
+            JsonArray rec = new JsonArray();
+            for (double[] r : schedule.reclose) {
+                JsonObject o = new JsonObject();
+                o.addProperty("deadTimeMs", Math.round(r[0] * 1e6) / 1e3);
+                o.addProperty("closeMs", Math.round(r[1] * 1e6) / 1e3);
+                rec.add(o);
+            }
+            root.add("reclose", rec);
+        }
         root.addProperty("anchor", "breaker interruption at the fault clearing measured in the SV "
                 + "(nominal times on breaker failure); see .claude/docs/iec61850-ied-reaction.md");
         root.add("substation", GSON.toJsonTree(schedule.substation));
