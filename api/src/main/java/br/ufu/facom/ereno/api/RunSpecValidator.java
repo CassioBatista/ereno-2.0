@@ -276,6 +276,15 @@ public final class RunSpecValidator {
         if (b.eventSchedule != null && !EventSchedulePlanner.MODES.contains(b.eventSchedule)) {
             errors.add(new FieldError("benign.eventSchedule", "Must be independent or shared"));
         }
+        if (b.clearingAnchor != null) {
+            if (!EventSchedulePlanner.ANCHORS.contains(b.clearingAnchor)) {
+                errors.add(new FieldError("benign.clearingAnchor", "Must be shared or per-end"));
+            } else if (EventSchedulePlanner.PER_END.equals(b.clearingAnchor)
+                    && !EventSchedulePlanner.SHARED.equals(b.eventSchedule)) {
+                // Sem cronograma compartilhado não há âncora: aceitar seria um no-op silencioso.
+                errors.add(new FieldError("benign.clearingAnchor", "per-end needs eventSchedule = shared"));
+            }
+        }
         if (b.electricalSources == null || !RESOLUTION.matcher(b.electricalSources).matches()) {
             errors.add(new FieldError("benign.electricalSources", "Must be a folder name like res10"));
         } else if (!Files.isDirectory(electricalSourcesRoot.resolve(b.electricalSources))) {

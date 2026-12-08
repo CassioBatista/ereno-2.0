@@ -151,6 +151,7 @@ final class ReactionModel {
     /** Uma falta do cronograma: o segundo, o fim medido no SV e se o disjuntor falhou. */
     static final class Fault {
         final int second;
+        /** Âncora dos IEDs locais: fim da falta nas duas pontas (padrão) ou só na local (per-end, A3). */
         final double clearing;
         /** Fim da falta medido só na ponta remota: âncora dos IEDs com svSide = remote. */
         final double clearingRemote;

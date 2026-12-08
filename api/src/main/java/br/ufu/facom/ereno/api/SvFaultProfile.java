@@ -37,6 +37,8 @@ final class SvFaultProfile {
     private static final int CYCLE_SAMPLES = 79;
     /** Canais de corrente (colunas do .out) de cada medição. */
     static final int[] BOTH_ENDS = {1, 6};
+    /** Só a ponta local (Samambaia, isbA-C): âncora dos IEDs locais com clearingAnchor = per-end (A3). */
+    static final int[] LOCAL_END = {1, 3};
     /** Só a ponta remota (Serra da Mesa, ismA-C): âncora dos IEDs com svSide = remote. */
     static final int[] REMOTE_END = {4, 6};
     private static final Map<String, double[]> CACHE = new ConcurrentHashMap<>();

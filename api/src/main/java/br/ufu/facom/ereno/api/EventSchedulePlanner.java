@@ -28,6 +28,9 @@ public final class EventSchedulePlanner {
     public static final String INDEPENDENT = "independent";
     public static final String SHARED = "shared";
     public static final List<String> MODES = Arrays.asList(INDEPENDENT, SHARED);
+    /** Âncora de cada IED no modo per-end (A3): o fim da falta que a própria ponta mostra. */
+    public static final String PER_END = "per-end";
+    public static final List<String> ANCHORS = Arrays.asList(SHARED, PER_END);
 
     /** Instante da falta dentro do segundo da simulação elétrica. */
     static final double FAULT_OFFSET_S = 0.5;
@@ -96,12 +99,15 @@ public final class EventSchedulePlanner {
             anyRemote |= r;
         }
         double[] clearingRemote = anyRemote ? SvFaultProfile.clearingTimes(files, SvFaultProfile.REMOTE_END) : clearing;
+        // A3: no modo per-end os IEDs locais ancoram no fim da falta da ponta local.
+        double[] clearingLocal = PER_END.equals(spec.benign.clearingAnchor)
+                ? SvFaultProfile.clearingTimes(files, SvFaultProfile.LOCAL_END) : clearing;
 
         Map<String, double[]> sub = ReactionModel.resolve(ReactionModel.SUBSTATION,
                 spec.benign.substation);
         int horizon = horizonSeconds(spec, ieds);
         List<ReactionModel.Fault> faults = faults(spec.randomSeed, spec.benign.faultProbability,
-                sub.get("breakerFailureProbability")[0], horizon, clearing, clearingRemote);
+                sub.get("breakerFailureProbability")[0], horizon, clearing, clearingLocal, clearingRemote);
 
         List<String> roles = new ArrayList<>();
         List<Map<String, double[]>> params = new ArrayList<>();
@@ -147,16 +153,18 @@ public final class EventSchedulePlanner {
      */
     static List<ReactionModel.Fault> faults(long seed, int faultProbability, double breakerFailureProbability,
                                             int horizon, double[] clearing) {
-        return faults(seed, faultProbability, breakerFailureProbability, horizon, clearing, clearing);
+        return faults(seed, faultProbability, breakerFailureProbability, horizon, clearing, clearing, clearing);
     }
 
     /**
+     * @param clearingLocal  âncora dos IEDs locais, por arquivo: o próprio
+     *                       {@code clearing} (padrão) ou só a ponta local (A3)
      * @param clearingRemote âncora dos IEDs remotos, por arquivo (A2)
      * Nenhuma das âncoras muda quais segundos têm falta, que segue o
      * {@code clearing} das duas pontas; âncora NaN cai no {@code clearing}.
      */
     static List<ReactionModel.Fault> faults(long seed, int faultProbability, double breakerFailureProbability,
-                                            int horizon, double[] clearing,
+                                            int horizon, double[] clearing, double[] clearingLocal,
                                             double[] clearingRemote) {
         SplittableRandom rng = new SplittableRandom(RunPlanner.iedSeed(seed ^ 0x5CED_0001L, 1));
         double p = faultProbability / 100.0;
@@ -166,7 +174,8 @@ public final class EventSchedulePlanner {
             double bf = rng.nextDouble();
             double clear = clearing[k % clearing.length];
             if (fault < p && !Double.isNaN(clear)) {
-                out.add(new ReactionModel.Fault(k, clear,
+                double local = clearingLocal[k % clearingLocal.length];
+                out.add(new ReactionModel.Fault(k, Double.isNaN(local) ? clear : local,
                         clearingRemote[k % clearingRemote.length], bf < breakerFailureProbability));
             }
         }

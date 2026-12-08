@@ -136,4 +136,71 @@ public class RemoteEndScheduleTest {
             assertTrue(lag >= 0.002 - 1e-6 && lag <= 0.010 + 1e-6, "remote BCU lag " + lag);
         }
     }
+
+    // --- A3: clearingAnchor = per-end ---------------------------------------------
+
+    private static double[] clearing(int[] channels) throws Exception {
+        BenignDataManager.ElectricalSourcesConfig src = new BenignDataManager.ElectricalSourcesConfig();
+        src.directory = RES10.toString();
+        src.pattern = EventSchedulePlanner.SOURCE_PATTERN;
+        List<Path> files = new ArrayList<>();
+        for (String f : BenignDataManager.resolveElectricalSources(src)) files.add(Paths.get(f));
+        return SvFaultProfile.clearingTimes(files, channels);
+    }
+
+    private static RunSpec spec(String remoteSide, String anchor) {
+        RunSpec spec = spec(remoteSide);
+        spec.benign.clearingAnchor = anchor;
+        return spec;
+    }
+
+    @Test
+    void perEndLocalIedsFollowTheLocalClearing() throws Exception {
+        double[] clearingLocal = clearing(SvFaultProfile.LOCAL_END);
+        RunSpec shared = spec(null, null);
+        RunSpec perEnd = spec(null, EventSchedulePlanner.PER_END);
+        EventSchedulePlanner.Schedule a = EventSchedulePlanner.plan(shared, shared.ieds, RES10);
+        EventSchedulePlanner.Schedule b = EventSchedulePlanner.plan(perEnd, perEnd.ieds, RES10);
+        assertArrayEquals(a.faultSeconds, b.faultSeconds, "the anchor does not change which seconds have faults");
+
+        // Shared anchor: the local BCU reports the breaker open while the local SV still has fault current.
+        int early = 0;
+        for (double lag : lagToClearing(a.statusChanges.get(1), clearingLocal)) if (lag < 0) early++;
+        assertTrue(early > 0, "shared anchor: local breaker open before the local clearing");
+        // Per-end: trip before, breaker open a debounce after the clearing the local SV shows.
+        for (double lag : lagToClearing(b.statusChanges.get(0), clearingLocal)) {
+            if (!Double.isNaN(lag)) assertTrue(lag < 0, "local trip after its own clearing: " + lag);
+        }
+        for (double lag : lagToClearing(b.statusChanges.get(1), clearingLocal)) {
+            if (!Double.isNaN(lag)) assertTrue(lag >= 0.002 - 1e-6 && lag <= 0.010 + 1e-6, "local BCU lag " + lag);
+        }
+    }
+
+    @Test
+    void perEndLeavesRemoteIedsAsInA2() throws Exception {
+        RunSpec a2 = spec("remote", null);
+        RunSpec a3 = spec("remote", EventSchedulePlanner.PER_END);
+        EventSchedulePlanner.Schedule a = EventSchedulePlanner.plan(a2, a2.ieds, RES10);
+        EventSchedulePlanner.Schedule b = EventSchedulePlanner.plan(a3, a3.ieds, RES10);
+        assertArrayEquals(a.statusChanges.get(2), b.statusChanges.get(2));
+        assertArrayEquals(a.statusChanges.get(3), b.statusChanges.get(3));
+    }
+
+    @Test
+    void validatorChecksClearingAnchor() {
+        RunSpecValidator v = new RunSpecValidator(RES10.getParent());
+        RunSpec spec = spec(null, EventSchedulePlanner.PER_END);
+        assertTrue(fields(v.validate(spec)).stream().noneMatch("benign.clearingAnchor"::equals));
+        spec.benign.clearingAnchor = "both";
+        assertTrue(fields(v.validate(spec)).contains("benign.clearingAnchor"));
+        spec.benign.clearingAnchor = EventSchedulePlanner.PER_END;
+        spec.benign.eventSchedule = EventSchedulePlanner.INDEPENDENT;
+        assertTrue(fields(v.validate(spec)).contains("benign.clearingAnchor"), "per-end needs the shared schedule");
+    }
+
+    private static List<String> fields(List<RunSpecValidator.FieldError> errors) {
+        List<String> out = new ArrayList<>();
+        for (RunSpecValidator.FieldError e : errors) out.add(e.field);
+        return out;
+    }
 }

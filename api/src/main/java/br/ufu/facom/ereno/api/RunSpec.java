@@ -97,6 +97,15 @@ public class RunSpec {
          * scheduled seconds (see {@link EventSchedulePlanner}).
          */
         public String eventSchedule = "independent";
+        /**
+         * Which fault clearing the shared schedule anchors each IED on.
+         * "shared" (default, also when absent): every local IED on the clearing
+         * measured over both line ends, as before. "per-end": each IED on the
+         * clearing its own merging unit shows (local end = Samambaia, remote =
+         * Serra da Mesa), so a breaker is never reported open while its own SV
+         * still carries fault current. Only with eventSchedule = "shared".
+         */
+        public String clearingAnchor;
         /** Substation parameters of the shared schedule, as [min, max]; absent keys take the defaults. */
         public Map<String, double[]> substation = new LinkedHashMap<>();
     }
